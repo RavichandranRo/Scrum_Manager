@@ -13,9 +13,9 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsive
 let configError = null;
 
 const appId = "streetman-scrum-automation";
-
+// OLD SERVER CONFIGURATION (kept for reference, but not used)
 // --- NEW SERVER CONFIGURATION ---
-const BACKEND_URL = 'http://192.168.26.210:3001';
+// const BACKEND_URL = 'http://192.168.26.210:3001';
 
 // --- TEAM CONFIGURATION ---
 const PROJECTS = ['SMNGUI', 'Hardware', 'Core', 'SandC', 'AWS', 'CST'];
@@ -32,10 +32,14 @@ const PROJECT_CATEGORIES = {
 };
 const PROJECT_OPTIONS = [...Object.keys(PROJECT_CATEGORIES), 'Others'];
 
-const SYSTEM_DATA_STORAGE_KEY = 'streetman_system_data';
+const SYSTEM_DATA_STORAGE_KEY =
+    activeProfileKey === "new_hires"
+        ? "scrum_newhire_system_data_backup"
+        : "scrum_system_data_backup";
 const JIRA_PATTERN = /[A-Z]{2,}-\d+/g;
 
 // HARDCODED TEAM MEMBERS
+// --- USER & PROFILE CONFIGURATION ---
 const DEFAULT_USERS = [
   { id: '1349', name: 'Ravichandran C', team: 'StreetMan QA', role: 'ADMIN', pin: '1349' },
   { id: '1253', name: 'Keerthana M', team: 'StreetMan QA', role: 'MEMBER', pin: '1253' },
@@ -55,6 +59,37 @@ const DEFAULT_USERS = [
   { id: '1181', name: 'Subburam A', team: 'StreetMan NexGen Dev', role: 'MEMBER', pin: '1181' },
   { id: '1329', name: 'Umapathi C', team: 'StreetMan NexGen Dev', role: 'MEMBER', pin: '1329' },
 ];
+
+const NEW_HIRE_USERS = [
+  { id: '1549', name: 'Harris', team: 'New Hires', role: 'MEMBER', pin: 'Harris' },
+  { id: '1550', name: 'Vigneswaran', team: 'New Hires', role: 'MEMBER', pin: 'Vigneswaran' },
+  { id: '1551', name: 'Vishal', team: 'New Hires', role: 'MEMBER', pin: 'Vishal' },
+
+  { id: 'Gobi', name: 'Gobi S', team: 'StreetMan Dev', role: 'ADMIN', pin: 'Gobi' },
+  { id: 'Shanmugam', name: 'Shanmugam S', team: 'StreetMan Dev', role: 'ADMIN', pin: 'Shanmugam' },
+  { id: 'Ravi', name: 'Ravichandran C', team: 'StreetMan QA', role: 'ADMIN', pin: 'Ravi' }
+];
+
+const PROFILES = {
+  default: {
+    name: 'Production',
+    url: 'http://192.168.26.210:3001',
+    users: DEFAULT_USERS,
+  },
+  new_hires: {
+    name: 'New Hires',
+    url: 'http://192.168.26.210:3002', // Running on a different port
+    users: NEW_HIRE_USERS,
+  },
+};
+
+const activeProfileKey =
+    window.location.pathname.startsWith("/Interns2026")
+        ? "new_hires"
+        : "default";
+const activeProfile = PROFILES[activeProfileKey] || PROFILES.default;
+const PROFILE_BACKEND_URL = activeProfile.url;
+const USERS_DATA = activeProfile.users;
 
 // --- HELPER FUNCTIONS ---
 const generateId = () => {
@@ -544,12 +579,12 @@ export default function App() {
   const defaultSystemData = useMemo(() => ({
     appConfig: { currentScrumMasterId: '1349' },
     auditLogs: [],
-    users: DEFAULT_USERS,
+    users: USERS_DATA,
     customProjects: [],
     teams: MEMBER_TEAMS,
     teamsReminderConfig: { recipients: '' },
     reminderTriggers: {}
-  }), []);
+}), [USERS_DATA]);
   const systemDataRef = useRef(defaultSystemData);
   const mergeSystemData = (incoming) => {
     const inc = incoming || {};
@@ -579,9 +614,9 @@ export default function App() {
     systemDataRef.current = mergedPayload;
     try {
       localStorage.setItem('scrum_system_data_backup', JSON.stringify(mergedPayload));
-    } catch (e) { }
+    } catch (e) {}
     try {
-      await fetch(`${BACKEND_URL}/api/system-data`, {
+      await fetch(`${PROFILE_BACKEND_URL}/api/system-data`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -732,7 +767,7 @@ export default function App() {
 
     const fetchStatuses = async () => {
       try {
-        const res = await fetch(`${BACKEND_URL}/api/daily-status`);
+        const res = await fetch(`${PROFILE_BACKEND_URL}/api/daily-status`);
 
 
         if (!res.ok) throw new Error("Failed to fetch data");
@@ -740,21 +775,21 @@ export default function App() {
         setStatusData(data);
         setDbError(null);
       } catch (err) {
-        console.error("Fetch error:", err);
-        setDbError("Could not connect to database server at " + BACKEND_URL);
+        console.error("Fetch error:", err); // Log the actual error for debugging
+        setDbError("Could not connect to database server at " + PROFILE_BACKEND_URL);
       }
     };
 
     const fetchSystemData = async () => {
-      try {
-        const res = await fetch(`${BACKEND_URL}/api/system-data`);
+      try { // Attempt to fetch from the server
+        const res = await fetch(`${PROFILE_BACKEND_URL}/api/system-data`);
         let normalized = null;
         if (res.ok) {
           const rawData = await res.json();
           normalized = normalizeSystemData(rawData);
         }
 
-        if (!normalized || Object.keys(normalized).length === 0) {
+        if (!normalized || Object.keys(normalized).length === 0) { // If server data is empty, try local backup
           const localBackup = localStorage.getItem('scrum_system_data_backup');
           if (localBackup) normalized = JSON.parse(localBackup);
         } else {
@@ -799,7 +834,7 @@ export default function App() {
         if (merged.teamsReminderConfig) setTeamsReminderConfigState(merged.teamsReminderConfig);
         if (merged.reminderTriggers && typeof merged.reminderTriggers === 'object') setReminderTriggersState(merged.reminderTriggers);
       } catch (err) {
-        console.warn("Could not fetch /api/system-data", err);
+        console.warn("Could not fetch /api/system-data", err); // Log warning if server fetch fails
         const localBackup = localStorage.getItem('scrum_system_data_backup');
         if (localBackup) {
           const normalized = JSON.parse(localBackup);
@@ -823,7 +858,7 @@ export default function App() {
           if (merged.reminderTriggers) setReminderTriggersState(merged.reminderTriggers);
         }
       }
-    };
+    }; // End of fetchSystemData
 
     fetchStatuses();
     fetchSystemData();
@@ -1065,13 +1100,22 @@ export default function App() {
               showNotification={showNotification}
             />
           )}
+          
           {activeTab === 'dashboard' && (
+            
             <DashboardView
               data={statusData}
               loggedInUser={currentUserProfile}
               assignedSM={assignedScrumMaster}
               users={usersState}
-              canManage={isScrumMaster || isAdmin}
+              canManage={
+    isScrumMaster ||
+    isAdmin ||
+    (
+        activeProfileKey === "new_hires" &&
+        ["Harris", "Vigneswaran", "Vishal"].includes(currentUserProfile?.name)
+    )
+}
               setStatusData={setStatusData}
               recordAudit={recordAudit}
               showConfirm={showConfirm}
@@ -1418,8 +1462,8 @@ function InputView({ currentUserProfile, existingData, customProjects, setCustom
 
       if (!isUpdateMode) payload.createdAt = now;
 
-      const res = await fetch(`${BACKEND_URL}/api/daily-status`, {
-        method: 'POST',
+      const res = await fetch(`${PROFILE_BACKEND_URL}/api/daily-status`, {
+        method: 'POST', // Use PUT for updates, POST for new creation
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
@@ -1427,7 +1471,7 @@ function InputView({ currentUserProfile, existingData, customProjects, setCustom
       if (!res.ok) throw new Error("Server rejected the save");
 
       if (isUpdateMode) {
-        setStatusData(prev => prev.map(record => record.id === payload.id ? { ...record, ...payload } : record));
+        setStatusData(prev => prev.map(record => record.id === payload.id ? payload : record));
         recordAudit({
           userName: currentUserProfile.name,
           action: 'Updated Status',
@@ -1436,7 +1480,7 @@ function InputView({ currentUserProfile, existingData, customProjects, setCustom
         });
       } else {
         setStatusData(prev => [payload, ...prev]);
-        recordAudit({
+        recordAudit({ // Audit for new submission
           userName: currentUserProfile.name,
           action: 'Submitted New Status',
           targetDate: payload.date,
@@ -1446,7 +1490,7 @@ function InputView({ currentUserProfile, existingData, customProjects, setCustom
 
       setIsDirty(false);
       showNotification('success', 'Status Saved Successfully!');
-    } catch (err) {
+    } catch (err) { // Catch and display any errors during submission
       console.error(err);
       showNotification('error', 'Failed to save status: ' + err.message);
     } finally {
@@ -1514,23 +1558,25 @@ function InputView({ currentUserProfile, existingData, customProjects, setCustom
                 <div key={idx} className="flex flex-wrap items-center gap-3 bg-white dark:bg-slate-800 p-3 rounded border border-slate-200 dark:border-slate-700 relative pr-12 animate-in slide-in-from-left-4 duration-300">
                   <AutoResizeTextarea disabled={!isDayStartOpen} placeholder="What did you finish?" value={item.task} onPaste={(e) => handleTaskPaste('yesterdayWork', idx, e)} onChange={(e) => handleTaskChange('yesterdayWork', idx, 'task', e.target.value)} className={`flex-1 min-w-[200px] ${inputBase}`} required />
                   {!isLeaveTask && (
-                    <>
-                      <select disabled={!isDayStartOpen} value={item.project} onChange={(e) => handleTaskChange('yesterdayWork', idx, 'project', e.target.value)} className={`w-32 ${inputBase}`} required>
-                        <option value="" disabled>Select project</option>
-                        {allProjectOptions.map((projectName) => <option key={projectName} value={projectName}>{projectName}</option>)}
-                      </select>
-                      {item.project === 'Others' && (
-                        <input
-                          disabled={!isDayStartOpen}
-                          type="text"
-                          value={item.customProject}
-                          onChange={(e) => handleTaskChange('yesterdayWork', idx, 'customProject', e.target.value)}
-                          placeholder="Specify project"
-                          className={`w-40 ${inputBase}`}
-                          required
-                        />
-                      )}
-                    </>
+                activeProfileKey !== 'new_hires' && (
+                  <>
+                    <select disabled={!isDayStartOpen} value={item.project} onChange={(e) => handleTaskChange('yesterdayWork', idx, 'project', e.target.value)} className={`w-32 ${inputBase}`} required>
+                      <option value="" disabled>Select project</option>
+                      {allProjectOptions.map((projectName) => <option key={projectName} value={projectName}>{projectName}</option>)}
+                    </select>
+                    {item.project === 'Others' && (
+                      <input
+                        disabled={!isDayStartOpen}
+                        type="text"
+                        value={item.customProject}
+                        onChange={(e) => handleTaskChange('yesterdayWork', idx, 'customProject', e.target.value)}
+                        placeholder="Specify project"
+                        className={`w-40 ${inputBase}`}
+                        required
+                      />
+                    )}
+                  </>
+                )
                   )}
                   {(item.jiraId || item.task.toUpperCase().includes('JIRA')) && (
                     <input
@@ -1564,23 +1610,25 @@ function InputView({ currentUserProfile, existingData, customProjects, setCustom
                 <div key={idx} className="flex flex-wrap items-center gap-3 bg-white dark:bg-slate-800 p-3 rounded border border-slate-200 dark:border-slate-700 relative pr-12 animate-in slide-in-from-left-4 duration-300">
                   <AutoResizeTextarea disabled={!isDayStartOpen} placeholder="Planned task..." value={item.task} onPaste={(e) => handleTaskPaste('todayPlan', idx, e)} onChange={(e) => handleTaskChange('todayPlan', idx, 'task', e.target.value)} className={`flex-1 min-w-[200px] ${inputBase}`} required />
                   {!isLeaveTask && (
-                    <>
-                      <select disabled={!isDayStartOpen} value={item.project} onChange={(e) => handleTaskChange('todayPlan', idx, 'project', e.target.value)} className={`w-32 ${inputBase}`} required>
-                        <option value="" disabled>Select project</option>
-                        {allProjectOptions.map((projectName) => <option key={projectName} value={projectName}>{projectName}</option>)}
-                      </select>
-                      {item.project === 'Others' && (
-                        <input
-                          disabled={!isDayStartOpen}
-                          type="text"
-                          value={item.customProject}
-                          onChange={(e) => handleTaskChange('todayPlan', idx, 'customProject', e.target.value)}
-                          placeholder="Specify project"
-                          className={`w-40 ${inputBase}`}
-                          required
-                        />
-                      )}
-                    </>
+                activeProfileKey !== 'new_hires' && (
+                  <>
+                    <select disabled={!isDayStartOpen} value={item.project} onChange={(e) => handleTaskChange('todayPlan', idx, 'project', e.target.value)} className={`w-32 ${inputBase}`} required>
+                      <option value="" disabled>Select project</option>
+                      {allProjectOptions.map((projectName) => <option key={projectName} value={projectName}>{projectName}</option>)}
+                    </select>
+                    {item.project === 'Others' && (
+                      <input
+                        disabled={!isDayStartOpen}
+                        type="text"
+                        value={item.customProject}
+                        onChange={(e) => handleTaskChange('todayPlan', idx, 'customProject', e.target.value)}
+                        placeholder="Specify project"
+                        className={`w-40 ${inputBase}`}
+                        required
+                      />
+                    )}
+                  </>
+                )
                   )}
                   {(item.jiraId || item.task.toUpperCase().includes('JIRA')) && (
                     <input
@@ -1621,6 +1669,7 @@ function InputView({ currentUserProfile, existingData, customProjects, setCustom
                   <div key={idx} className="flex flex-wrap items-center gap-3 bg-white dark:bg-slate-800 p-4 rounded-xl border border-green-200 dark:border-green-800/50 relative pr-12 shadow-sm hover:shadow-md transition-all duration-200 hover:border-green-300 dark:hover:border-green-600 animate-in slide-in-from-left-4 duration-300">
                     <AutoResizeTextarea disabled={!isDayEndOpen} placeholder="Actual task done" value={item.task} onPaste={(e) => handleTaskPaste('todayActuals', idx, e)} onChange={(e) => handleTaskChange('todayActuals', idx, 'task', e.target.value)} className={`flex-1 min-w-[200px] ${inputBase}`} />
                     {!isLeaveTask && (
+                    activeProfileKey !== 'new_hires' && (
                       <>
                         <select disabled={!isDayEndOpen} value={item.project} onChange={(e) => handleTaskChange('todayActuals', idx, 'project', e.target.value)} className={`w-32 ${inputBase}`}>
                           <option value="" disabled>Select project</option>
@@ -1638,6 +1687,7 @@ function InputView({ currentUserProfile, existingData, customProjects, setCustom
                           />
                         )}
                       </>
+                    )
                     )}
                     {(item.jiraId || item.task.toUpperCase().includes('JIRA')) && (
                       <input
@@ -1696,6 +1746,7 @@ function InputView({ currentUserProfile, existingData, customProjects, setCustom
                   <div key={idx} className="flex flex-wrap items-center gap-3 bg-white dark:bg-slate-800 p-3 rounded border border-purple-200 dark:border-purple-700 relative pr-12 transition-all animate-in slide-in-from-left-4 duration-300">
                     <AutoResizeTextarea placeholder="Next day's planned task..." value={item.task} onPaste={(e) => handleTaskPaste('nextDayPlan', idx, e)} onChange={(e) => handleTaskChange('nextDayPlan', idx, 'task', e.target.value)} className={`flex-1 min-w-[200px] ${inputBase}`} required />
                     {!isLeaveTask && (
+                    activeProfileKey !== 'new_hires' && (
                       <>
                         <select value={item.project} onChange={(e) => handleTaskChange('nextDayPlan', idx, 'project', e.target.value)} className={`w-32 ${inputBase}`} required>
                           <option value="" disabled>Select project</option>
@@ -1705,6 +1756,7 @@ function InputView({ currentUserProfile, existingData, customProjects, setCustom
                           <input type="text" value={item.customProject} onChange={(e) => handleTaskChange('nextDayPlan', idx, 'customProject', e.target.value)} placeholder="Specify project" className={`w-40 ${inputBase}`} required />
                         )}
                       </>
+                    )
                     )}
                     {(item.jiraId || item.task.toUpperCase().includes('JIRA')) && (
                       <input type="text" placeholder="JIRA ID" value={item.jiraId || ''} onChange={(e) => handleTaskChange('nextDayPlan', idx, 'jiraId', e.target.value.toUpperCase())} className={`w-28 text-xs placeholder:text-slate-400 text-center text-slate-700 dark:text-slate-200 ${inputBase}`} title="JIRA ID" />
@@ -1784,9 +1836,9 @@ function DashboardView({
     const updatedRecord = { ...recordToUpdate, approved: !currentStatus, updatedAt: new Date().toISOString() };
 
     try {
-      const res = await fetch(`${BACKEND_URL}/api/daily-status`, {
+      const res = await fetch(`${PROFILE_BACKEND_URL}/api/daily-status`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' }, // Ensure correct content type
         body: JSON.stringify(updatedRecord)
       });
       if (!res.ok) throw new Error("Server error");
@@ -1823,8 +1875,8 @@ function DashboardView({
     };
 
     try {
-      const res = await fetch(`${BACKEND_URL}/api/daily-status`, {
-        method: 'POST',
+      const res = await fetch(`${PROFILE_BACKEND_URL}/api/daily-status`, {
+        method: 'POST', // Use POST for new creation
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
@@ -1832,7 +1884,7 @@ function DashboardView({
 
       setStatusData(prev => [payload, ...prev]);
       recordAudit({
-        userName: loggedInUser.name,
+        userName: loggedInUser.name, // Record who marked the leave
         action: 'Marked as Leave',
         targetDate: payload.date,
         details: `${loggedInUser.name} marked ${user.name} as on leave.`
@@ -1881,7 +1933,7 @@ function DashboardView({
       <head>
         <meta charset="utf-8">
       </head>
-      <body>
+      <body style="margin:0; padding:0;">
         ${node.outerHTML}
       </body>
       </html>
@@ -1995,7 +2047,7 @@ function DashboardView({
       const todayKey = `${getTodayString()}-${hhmm}`;
       const triggered = reminderTriggers[todayKey];
 
-      if ((hhmm === '11:30' || hhmm === '18:30') && !triggered && missingUsers.length > 0) {
+      if ((hhmm === '11:30' || hhmm === '18:30') && !triggered && missingUsers.length > 0) { // Check for specific times and if not already triggered
         markReminderTriggered(todayKey);
         copyToClipboard(generateReminderText());
         const recipients = teamsReminderConfig.recipients
@@ -2006,7 +2058,7 @@ function DashboardView({
         if (recipients.length > 0) {
           const subject = encodeURIComponent(`Scrum Reminder - ${formatDate(selectedDate)}`);
           const body = encodeURIComponent(`⏰ Scrum Reminder (${hhmm})\n\n${generateReminderText()}`);
-          const mailtoUrl = `mailto:${encodeURIComponent(recipients.join(','))}?subject=${subject}&body=${body}`;
+          const mailtoUrl = `mailto:${encodeURIComponent(recipients.join(','))}?subject=${subject}&body=${body}`; // Construct mailto link
           window.open(mailtoUrl, '_blank');
           showNotification('success', `Reminder email draft opened for ${recipients.length} recipient(s).`);
         } else {
@@ -2032,7 +2084,7 @@ function DashboardView({
       });
 
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      showNotification('success', 'Posted to Microsoft Teams successfully.');
+      showNotification('success', 'Posted to Microsoft Teams successfully.'); // Success notification
     } catch (error) {
       showNotification('error', `Failed to post to Teams webhook: ${error.message}`);
     }
@@ -2042,7 +2094,7 @@ function DashboardView({
     const reportDate = selectedDate || getTodayString();
     const reportDateLabel = formatDate(reportDate);
     const htmlTable = buildOutlookEmailHtml(reportDate, assignedSM, dailyData);
-
+    // Python script content
     const scriptContent = `#!/usr/bin/env python3
 """
 StreetMan Scrum Automation - Outlook Email Sender
@@ -2276,7 +2328,7 @@ if __name__ == '__main__':
         content += '\n';
       }
     });
-    return content;
+    return content; // Return the generated text
   };
 
   return (
@@ -2625,7 +2677,7 @@ if __name__ == '__main__':
                         <tbody>
                           {/* Header */}
                           <tr>
-                            <td bgcolor="#add8e6" style={{ backgroundColor: '#add8e6', padding: '30px 20px', textAlign: 'center' }}>
+                            <td bgcolor="#1e3a8a" style={{ backgroundColor: '#1e3a8a', padding: '30px 20px', textAlign: 'center' }}>
                               <h1 style={{ margin: 0, color: '#ffffff', fontSize: '28px', fontWeight: 700 }}>StreetMan Scrum Status</h1>
                               <p style={{ margin: '8px 0 0 0', color: '#e0e7ff', fontSize: '14px' }}>
                                 Report Date: {formatDate(selectedDate)} &nbsp;|&nbsp; Scrum Master: {assignedSM?.name || 'N/A'}
@@ -2643,9 +2695,9 @@ if __name__ == '__main__':
                               <table width="100%" cellPadding="0" cellSpacing="0" border="0" style={{ width: '100%', borderCollapse: 'collapse', margin: '20px 0', border: '1px solid #6699CC' }}>
                                 <thead>
                                   <tr>
-                                    <th bgcolor="#4f46e5" style={{ backgroundColor: '#add8e6', color: '#ffffff', padding: '12px', textAlign: 'left', fontSize: '14px', border: '1px solid #4f46e5' }}>Team Member</th>
-                                    <th bgcolor="#4f46e5" style={{ backgroundColor: '#add8e6', color: '#ffffff', padding: '12px', textAlign: 'left', fontSize: '14px', border: '1px solid #4f46e5' }}>Yesterday's Work</th>
-                                    <th bgcolor="#4f46e5" style={{ backgroundColor: '#add8e6', color: '#ffffff', padding: '12px', textAlign: 'left', fontSize: '14px', border: '1px solid #4f46e5' }}>Today's Plan</th>
+                                    <th bgcolor="#1e3a8a" style={{ backgroundColor: '#1e3a8a', color: '#ffffff', padding: '12px', textAlign: 'left', fontSize: '14px', border: '1px solid #1e3a8a' }}>Team Member</th>
+                                    <th bgcolor="#1e3a8a" style={{ backgroundColor: '#1e3a8a', color: '#ffffff', padding: '12px', textAlign: 'left', fontSize: '14px', border: '1px solid #1e3a8a' }}>Yesterday's Work</th>
+                                    <th bgcolor="#1e3a8a" style={{ backgroundColor: '#1e3a8a', color: '#ffffff', padding: '12px', textAlign: 'left', fontSize: '14px', border: '1px solid #1e3a8a' }}>Today's Plan</th>
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -2680,7 +2732,7 @@ if __name__ == '__main__':
                                       : <li style={{ margin: '4px 0', color: '#999999', fontSize: '13px', fontStyle: 'italic' }}>No tasks planned</li>;
                                     return (
                                       <tr key={idx}>
-                                        <td bgcolor={bg} style={{ backgroundColor: bg, padding: '12px', borderBottom: borderColor, fontWeight: 600, color: '#add8e6', verticalAlign: 'top' }}>{row.userName}</td>
+                                        <td bgcolor={bg} style={{ backgroundColor: bg, padding: '12px', borderBottom: borderColor, fontWeight: 600, color: '#312e81', verticalAlign: 'top' }}>{row.userName}</td>
                                         <td bgcolor={bg} style={{ backgroundColor: bg, padding: '12px', borderBottom: borderColor, verticalAlign: 'top' }}><ul style={{ margin: 0, paddingLeft: '16px' }}>{yesterday}</ul></td>
                                         <td bgcolor={bg} style={{ backgroundColor: bg, padding: '12px', borderBottom: borderColor, verticalAlign: 'top' }}><ul style={{ margin: 0, paddingLeft: '16px' }}>{today}</ul></td>
                                       </tr>
@@ -2695,8 +2747,8 @@ if __name__ == '__main__':
                           </tr>
 
                           {/* Footer */}
-                          <tr>
-                            <td bgcolor="#0f172a" style={{ backgroundColor: '#add8e6', color: '#ffffff', padding: '24px 20px', textAlign: 'center' }}>
+                          <tr> {/* Footer */}
+                            <td bgcolor="#0f172a" style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '24px 20px', textAlign: 'center' }}>
                               <p style={{ margin: '0 0 8px 0', fontSize: '14px', fontWeight: 700, color: '#ffffff', fontFamily: "Segoe UI, Arial, sans-serif" }}>
                                 StreetMan Scrum Automation 🤖
                               </p>
