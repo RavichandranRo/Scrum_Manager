@@ -10,23 +10,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ScrumMan</title>
   <script>
-    window.tailwind = window.tailwind || {};
-    window.tailwind.config = {
-      darkMode: 'media', // or 'class' if you want a manual toggle later
-      theme: {
-        extend: {
-          colors: {
-            // Your custom brand colors go here if you changed them
-          }
-        }
-      }
-    };
+    (function() {
+      try {
+        var mode = localStorage.getItem('scrum_mode') || 'system';
+        var theme = localStorage.getItem('scrum_theme') || 'midnight';
+        var isDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var root = document.documentElement;
+        root.setAttribute('data-mode', isDark ? 'dark' : 'light');
+        root.setAttribute('data-theme', theme);
+        if (isDark) { root.classList.add('dark'); } else { root.classList.remove('dark'); }
+      } catch (e) {}
+    })();
   </script>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 
-  <script type="module" crossorigin src="./assets/index-BYA1sRkU.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-D0Ht325P.css">
+  <script type="module" crossorigin src="./assets/index-BEGY_ped.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CmRntqAf.css">
 </head>
 
 <body>

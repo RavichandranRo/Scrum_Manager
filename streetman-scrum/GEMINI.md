@@ -21,3 +21,13 @@ Backend (Backend_Files/) is out of scope. Never change API contracts.
 - One view/component per task. Plan before editing.
 - Always write complete files. No "rest unchanged" placeholders.
 - After edits: npm run build, then report errors.
+
+## Phase 3 rules
+- Build primitives in src/components/ui/ from docs/design-system.md only.
+  Use token classes (bg-accent, text-fg-muted, z-modal, etc.), never
+  hardcoded hex, teal-*, arbitrary text sizes, or arbitrary z-index.
+- Do not migrate views to new primitives unless the prompt says so.
+- Keep legacy exports (inputBase, THEME_PRESETS, getTheme, STAT_CARD_THEMES,
+  TOAST_STYLES) working until a prompt says to remove them.
+- Every primitive: keyboard accessible, visible focus ring, works in all 5
+  accents x light/dark, no text under 12px.
