@@ -14,3 +14,42 @@ export const THEME_PRESETS = {
 };
 
 export const getTheme = (key) => THEME_PRESETS[key] || THEME_PRESETS.midnight;
+
+export const getStoredMode = () => {
+  try {
+    return localStorage.getItem('scrum_mode') || 'system';
+  } catch {
+    return 'system';
+  }
+};
+
+export const applyMode = (mode) => {
+  const validMode = ['light', 'dark', 'system'].includes(mode) ? mode : 'system';
+  try {
+    localStorage.setItem('scrum_mode', validMode);
+  } catch { /* ignore */ }
+
+  if (typeof document === 'undefined') return validMode;
+  const isDark = validMode === 'dark' || (validMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const effective = isDark ? 'dark' : 'light';
+  const root = document.documentElement;
+  root.setAttribute('data-mode', effective);
+  if (isDark) {
+    root.classList.add('dark');
+  } else {
+    root.classList.remove('dark');
+  }
+  return effective;
+};
+
+export const applyTheme = (key) => {
+  const themeKey = THEME_PRESETS[key] ? key : 'midnight';
+  try {
+    localStorage.setItem('scrum_theme', themeKey);
+  } catch { /* ignore */ }
+
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-theme', themeKey);
+  }
+  return getTheme(themeKey);
+};

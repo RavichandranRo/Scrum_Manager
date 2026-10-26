@@ -45,7 +45,7 @@ import ReportsView from './views/ReportsView';
 import InputView from './views/InputView';
 import DashboardView from './views/DashboardView';
 import LoginView from './views/LoginView';
-import { THEME_PRESETS, getTheme } from './theme/themes';
+import { THEME_PRESETS, getTheme, applyTheme, applyMode, getStoredMode } from './theme/themes';
 import {
   activeProfileKey,
   PROFILE_BACKEND_URL,
@@ -67,8 +67,22 @@ export default function App() {
   });
   const theme = getTheme(themeKey);
   useEffect(() => {
-    try { localStorage.setItem('scrum_theme', themeKey); } catch { /* ignore */ }
+    applyTheme(themeKey);
   }, [themeKey]);
+
+  useEffect(() => {
+    const mode = getStoredMode();
+    applyMode(mode);
+
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleMediaChange = () => {
+      if (getStoredMode() === 'system') {
+        applyMode('system');
+      }
+    };
+    media.addEventListener('change', handleMediaChange);
+    return () => media.removeEventListener('change', handleMediaChange);
+  }, []);
   const [sidebarPinned, setSidebarPinned] = useState(() => {
     try { return localStorage.getItem('scrum_sidebar_pinned') === 'true'; } catch { return false; }
   });
