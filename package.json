@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "build": "cd streetman-scrum && npm run build && rm -rf ../dist && cp -r dist ../",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
