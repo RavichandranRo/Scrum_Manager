@@ -140,3 +140,142 @@ This document records architectural decisions, missing details identified during
 4. **Sizes**:
    - `sm`: `text-2xs px-1.5 py-0.5 rounded-xs` (12px text, 4px radius).
    - `md`: `text-xs px-2 py-0.5 rounded-sm` (12px text, 6px radius).
+
+
+---
+
+## 8. Card (`src/components/ui/Card.jsx`)
+
+### What Was Missing in Design System Specification
+- Section 2.4 specified zero drop shadow and flat 1px border separation, but Section 3 lacked a component specification for `Card` (compound subcomponents, padding tokens, semantic root element).
+
+### Assumptions & Implementation Choices
+1. **Compound Structure**:
+   - Implemented `Card`, `Card.Header` (`CardHeader`), `Card.Body` (`CardBody`), and `Card.Footer` (`CardFooter`).
+2. **Padding Scale**:
+   - `padding='none'` (`p-0`), `padding='sm'` (`p-3`), `padding='md'` (`p-4`).
+3. **Semantic Element Selection**:
+   - Supported `as` prop allowing `div` (default), `section`, or `article`.
+4. **Visual Styling**:
+   - Flat `bg-surface-card border border-border-default rounded-md text-text-primary`.
+   - Headers and footers use `border-border-subtle` dividers.
+
+---
+
+## 9. PageHeader (`src/components/ui/PageHeader.jsx`)
+
+### What Was Missing in Design System Specification
+- Layout overview in Section 5 mentioned top headers, but lacked a reusable view-header component specification.
+
+### Assumptions & Implementation Choices
+1. **Responsive Behavior**:
+   - Uses `flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4` to automatically stack vertically on phone viewports and align horizontally on desktop.
+2. **Heading Level Support**:
+   - Added `level` prop (`h1` default, `h2` optional). `h1` uses `text-xl font-bold` (20px) while `h2` uses `text-lg font-semibold` (18px).
+3. **Slots**:
+   - Dedicated slots for `icon` (accent color, shrink-0), `title`, `description` (`text-xs text-text-secondary`), and `actions` (aligns to end on desktop, full-width / natural on mobile).
+
+---
+
+## 10. EmptyState (`src/components/ui/EmptyState.jsx`)
+
+### What Was Missing in Design System Specification
+- Mentioned only as a concept in DataTable bullets; lacked a component specification for padding, typography, or compact lane variations.
+
+### Assumptions & Implementation Choices
+1. **Density & Compact Mode**:
+   - `compact=false`: Standard empty state with `py-12 px-4`, 48px rounded icon circle, and `text-base` headline.
+   - `compact=true`: Dense empty state with `py-6 px-3`, 32px rounded icon circle, `text-sm` headline, and `text-2xs` description for use inside table bodies and kanban lanes.
+2. **Slots**:
+   - Supported `icon`, `title`, `description`, `action` button/link, and arbitrary `children`.
+
+---
+
+## 11. Skeleton (`src/components/ui/Skeleton.jsx`)
+
+### What Was Missing in Design System Specification
+- Mentioned in file tree and DataTable notes, but Section 3 contained no JSX specification, animation token mappings, or reduced-motion behavior.
+
+### Assumptions & Implementation Choices
+1. **Motion & Accessibility**:
+   - Animated with `animate-pulse` by default; automatically switches to static `motion-reduce:animate-none` under `prefers-reduced-motion: reduce`.
+   - Structural placeholder divs carry `aria-hidden="true"` with a visually hidden `<span className="sr-only">Loading</span>` label for assistive technologies.
+2. **Subcomponents**:
+   - `Skeleton`: Base block with `bg-surface-subtle rounded-sm`.
+   - `Skeleton.Text`: Multi-line placeholder with staggered widths (`w-3/5` for final line).
+   - `Skeleton.Row`: Tabular placeholder with simulated column blocks.
+
+---
+
+## 12. StatCard (`src/components/ui/StatCard.jsx`)
+
+### What Was Missing in Design System Specification
+- Listed in Section 7 file plan as "Data-first KPI card without tinted circles", but Section 3 lacked props, layout, and delta direction indicators.
+
+### Assumptions & Implementation Choices
+1. **Multi-Modal Delta Indicator**:
+   - Per WCAG 1.4.1 and design requirements, delta change must never rely on color alone.
+   - Automatically resolves semantic Lucide icons (`TrendingUp` for positive/success, `TrendingDown` for negative/danger, `Minus` for neutral/zero) paired with text inside the verified `Badge` primitive.
+2. **Numeric Typography**:
+   - Strictly enforces `tabular-nums text-2xl font-bold tracking-tight text-text-primary`.
+3. **Optional Slots**:
+   - Supported `sparkline` slot at card bottom and `loading` skeleton fallback state.
+
+---
+
+## 13. Tabs (`src/components/ui/Tabs.jsx`)
+
+### What Was Missing in Design System Specification
+- Mentioned in architectural decisions ("active tab indicators"), but Section 3 lacked compound components, keyboard interaction rules, and accessibility attributes.
+
+### Assumptions & Implementation Choices
+1. **WAI-ARIA Pattern**:
+   - Follows W3C Tabs pattern: `role="tablist"`, `role="tab"`, `role="tabpanel"`, `aria-selected`, `aria-controls`, `aria-labelledby`.
+2. **Roving Tabindex & Keyboard Navigation**:
+   - Selected tab has `tabIndex={0}`; unselected tabs have `tabIndex={-1}`.
+   - Left/Right and Home/End navigate and activate horizontal tabs.
+   - Up/Down and Home/End navigate vertical tabs.
+3. **Controlled & Uncontrolled State**:
+   - Supports both controlled (`value`, `onChange`) and uncontrolled (`defaultValue`) modes via `TabsContext`.
+4. **Visual Indicator**:
+   - Active tab uses `text-accent border-accent font-semibold` with a 2px hairline border.
+
+---
+
+## 14. Table Primitives (`src/components/ui/Table.jsx`)
+
+### What Was Missing in Design System Specification
+- Section 3.6 described requirements in bullet points, but lacked component primitives, prop signatures, and sorting indicator UI.
+
+### Assumptions & Implementation Choices
+1. **Primitives**:
+   - Implemented `Table`, `THead`, `TBody`, `TR`, `TH`, `TD`.
+   - Wrapped in an `overflow-x-auto` responsive container with a 1px border.
+2. **Density Variants**:
+   - `comfortable` (default): 14px body copy (`text-sm`), 12px headers (`text-xs`), standard table padding.
+   - `compact`: 12px body copy (`text-xs`), 12px micro headers (`text-2xs`), dense padding for high-frequency logs.
+3. **Column Sorting**:
+   - `TH` supports `sortable`, `sortDirection` (`'asc' | 'desc' | null`), and `onSort`.
+   - Sets standard `aria-sort` (`"ascending" | "descending" | "none"`).
+   - Renders a keyboard-operable button with `ChevronUp`, `ChevronDown`, or `ChevronsUpDown` icon.
+4. **Numeric Columns**:
+   - `numeric` prop on `TH` and `TD` right-aligns content and applies `tabular-nums`.
+5. **Sticky Behaviors**:
+   - Supports `stickyHeader` on `Table`/`THead` and `stickyFirstColumn` on `Table`/`TH`/`TD`.
+
+---
+
+## 15. Toast (`src/components/ui/Toast.jsx`)
+
+### What Was Missing in Design System Specification
+- Mentioned in z-index tokens and file plan, but Section 3 lacked single toast card layout, tone mappings, and dismiss button props.
+
+### Assumptions & Implementation Choices
+1. **Multi-Modal Semantic Indicators**:
+   - Uses 4 tones: `success`, `error`, `warning`, `info`.
+   - Each tone pairs a distinct semantic Lucide icon (`CheckCircle2`, `AlertCircle`, `AlertTriangle`, `Info`) inside a tinted circular badge (`bg-status-*-bg`) with high-contrast icon text (`text-status-*`).
+2. **ARIA Role**:
+   - `role="alert"` for `error` tone; `role="status"` for `success`, `warning`, and `info`.
+3. **Actions & Dismissal**:
+   - Optional `action` slot for buttons/links.
+   - Dismiss button uses batch A's `IconButton` with required accessible `dismissLabel` ("Dismiss notification" by default).

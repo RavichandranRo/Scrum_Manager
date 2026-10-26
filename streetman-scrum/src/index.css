@@ -229,6 +229,28 @@
   --shadow-overlay: 0 16px 36px -8px rgba(0, 0, 0, 0.25), 0 4px 12px -2px rgba(0, 0, 0, 0.12);
 }
 
+@utility z-sticky {
+  z-index: var(--z-sticky);
+}
+@utility z-header {
+  z-index: var(--z-header);
+}
+@utility z-dropdown {
+  z-index: var(--z-dropdown);
+}
+@utility z-overlay {
+  z-index: var(--z-overlay);
+}
+@utility z-modal {
+  z-index: var(--z-modal);
+}
+@utility z-palette {
+  z-index: var(--z-palette);
+}
+@utility z-toast {
+  z-index: var(--z-toast);
+}
+
 body {
   margin: 0;
   min-height: 100vh;
