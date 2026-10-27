@@ -14,3 +14,4 @@ export { StatCard } from './StatCard';
 export { Tabs, TabList, Tab, TabPanel } from './Tabs';
 export { Table, THead, TBody, TR, TH, TD } from './Table';
 export { Toast } from './Toast';
+export { Modal } from './Modal';

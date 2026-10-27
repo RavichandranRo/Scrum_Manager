@@ -279,3 +279,52 @@ This document records architectural decisions, missing details identified during
 3. **Actions & Dismissal**:
    - Optional `action` slot for buttons/links.
    - Dismiss button uses batch A's `IconButton` with required accessible `dismissLabel` ("Dismiss notification" by default).
+
+---
+
+## 16. Modal (`src/components/ui/Modal.jsx`)
+
+### What Was Missing in Design System Specification
+- Section 3.5 described requirements in bullet points (focus trapping, Esc, backdrop blur, aria-modal, title/description/footer slots), but omitted:
+  - Concrete props API signature (`open`, `onClose`, `size`, `dismissible`, `footer`, `initialFocusRef`).
+  - Strict max-width scale dimensions for `sm`, `md`, `lg`.
+  - Multi-modal stack hierarchy and nested Esc key event propagation stopping.
+  - Multi-modal body scroll-locking counter and layout-shift scrollbar compensation.
+  - Drag-selection disambiguation for click-outside dismissal.
+  - Motion tokens and reduced-motion fallback rules.
+
+### Assumptions & Implementation Choices
+1. **Portal & DOM Hierarchy**:
+   - Rendered through React's `createPortal` directly into `document.body` to escape any parent `overflow: hidden`, `transform`, or stacking contexts.
+   - Evaluates `if (!open || typeof document === 'undefined') return null;`.
+2. **Scrim & Elevation Tokens**:
+   - Scrim backdrop uses `fixed inset-0 z-overlay bg-black/60 backdrop-blur-sm` per Section 2.4 overlay elevation rules (using neutral `black/60` to guarantee high contrast across all light and dark theme modes).
+   - Dialog viewport uses `fixed inset-0 z-modal flex items-center justify-center p-4 overflow-y-auto`.
+   - Panel outline and elevation use `border border-border-default rounded-lg shadow-overlay bg-surface-card text-text-primary`.
+3. **Click-Outside Disambiguation**:
+   - Tracks `mouseDownOnScrimRef` on `mousedown`. Only calls `onClose` if both `mousedown` and `mouseup` originated on the scrim overlay container. Releasing mouse outside after drag-selecting text inside the dialog will not trigger dismissal.
+4. **Stacked Modals & Keyboard Isolation**:
+   - Managed via module-level `activeModalStack` array.
+   - Global `keydown` handler registered in capture phase checks if the modal is currently on top of the stack (`topModal.id === modalId`). If top and `dismissible=true`, stops event propagation (`e.stopPropagation()` and `e.stopImmediatePropagation()`) and triggers `onClose()`.
+   - Modals opened on top of other modals close in strict LIFO order without closing parent dialogs.
+   - Non-dismissible modals (`dismissible=false`) ignore Esc and scrim clicks, and omit the header close `IconButton`.
+5. **Scroll Locking & Layout Shift Compensation**:
+   - Module-level `scrollLockCount` ensures `document.body` overflow is locked upon opening and only restored once the last stacked modal closes.
+   - Detects `window.innerWidth - document.documentElement.clientWidth` and applies compensating `paddingRight` to `document.body` to prevent page content shift when the native scrollbar is removed.
+6. **Focus Management & Focus Trapping**:
+   - On open, moves focus to `initialFocusRef.current` if provided, else queries visible interactive elements (`a[href]`, `button:not([disabled])`, `input:not([disabled])`, `select:not([disabled])`, `textarea:not([disabled])`, `[tabindex]:not([tabindex="-1"])`), else falls back to the panel (`tabIndex={-1}`).
+   - Traps Tab and Shift+Tab key navigation strictly within the panel's focusable bounds.
+   - On close or unmount, automatically restores focus to the previously active element (`previouslyFocusedElement.focus()`).
+7. **Size Presets & Mobile Ergonomics**:
+   - `sm`: `max-w-sm` (384px) for alerts and confirmation prompts.
+   - `md`: `max-w-lg` (512px, default) for standard forms and input dialogs.
+   - `lg`: `max-w-2xl` (672px) for data tables, summaries, and complex sheets.
+   - Mobile: Container uses `p-4` with `w-full` panel, ensuring full responsive width with a mandatory 16px safety margin on phone screens.
+   - Panel enforces `max-h-[85vh]` with internal `overflow-y-auto` scroll on the modal body.
+8. **Typography & Structure**:
+   - Header: Title styled with `text-lg font-semibold text-text-primary` (18px) and accessible `aria-labelledby={titleId}`. Optional description rendered with `text-xs text-text-muted` (12px) and `aria-describedby={descId}`.
+   - Close action: Rendered with `<IconButton variant="ghost" size="sm" label="Close" icon={<X size={16} />} />`.
+   - Footer: Optional slot rendered with `border-t border-border-default bg-surface-subtle/40 rounded-b-lg p-4`.
+9. **Motion & Reduced Motion**:
+   - Mount animation transitions scrim via `transition-opacity duration-150 ease-out` and panel via `transition-all duration-150 ease-out` from `opacity-0 scale-95` to `opacity-100 scale-100`.
+   - Under `prefers-reduced-motion: reduce`, switches immediately to static display via `motion-reduce:transition-none`.
