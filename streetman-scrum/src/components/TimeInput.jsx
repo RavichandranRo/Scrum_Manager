@@ -64,10 +64,10 @@ export const TimeInput = ({ hours, minutes, onHoursChange, onMinutesChange, disa
 
       {!disabled && (
         <div className="hidden sm:flex items-center gap-1">
-          <button type="button" onClick={() => addTime(0, 30)} className="text-[10px] px-1.5 py-1 rounded bg-slate-100 dark:bg-slate-700 hover:bg-teal-100 hover:text-teal-700 dark:hover:bg-teal-900/40 dark:hover:text-teal-300 text-slate-600 dark:text-slate-400 font-semibold transition-colors" title="Add 30 minutes">+30m</button>
-          <button type="button" onClick={() => addTime(1, 0)} className="text-[10px] px-1.5 py-1 rounded bg-slate-100 dark:bg-slate-700 hover:bg-teal-100 hover:text-teal-700 dark:hover:bg-teal-900/40 dark:hover:text-teal-300 text-slate-600 dark:text-slate-400 font-semibold transition-colors" title="Add 1 hour">+1h</button>
-          <button type="button" onClick={() => addTime(2, 0)} className="text-[10px] px-1.5 py-1 rounded bg-slate-100 dark:bg-slate-700 hover:bg-teal-100 hover:text-teal-700 dark:hover:bg-teal-900/40 dark:hover:text-teal-300 text-slate-600 dark:text-slate-400 font-semibold transition-colors" title="Add 2 hours">+2h</button>
-          <button type="button" onClick={() => setPreset(4, 0)} className="text-[10px] px-1.5 py-1 rounded bg-slate-100 dark:bg-slate-700 hover:bg-teal-100 hover:text-teal-700 dark:hover:bg-teal-900/40 dark:hover:text-teal-300 text-slate-600 dark:text-slate-400 font-semibold transition-colors" title="Set to half day (4h)">4h</button>
+          <button type="button" onClick={() => addTime(0, 30)} className="text-2xs px-1.5 py-1 rounded bg-slate-100 dark:bg-slate-700 hover:bg-teal-100 hover:text-teal-700 dark:hover:bg-teal-900/40 dark:hover:text-teal-300 text-slate-600 dark:text-slate-400 font-semibold transition-colors" title="Add 30 minutes">+30m</button>
+          <button type="button" onClick={() => addTime(1, 0)} className="text-2xs px-1.5 py-1 rounded bg-slate-100 dark:bg-slate-700 hover:bg-teal-100 hover:text-teal-700 dark:hover:bg-teal-900/40 dark:hover:text-teal-300 text-slate-600 dark:text-slate-400 font-semibold transition-colors" title="Add 1 hour">+1h</button>
+          <button type="button" onClick={() => addTime(2, 0)} className="text-2xs px-1.5 py-1 rounded bg-slate-100 dark:bg-slate-700 hover:bg-teal-100 hover:text-teal-700 dark:hover:bg-teal-900/40 dark:hover:text-teal-300 text-slate-600 dark:text-slate-400 font-semibold transition-colors" title="Add 2 hours">+2h</button>
+          <button type="button" onClick={() => setPreset(4, 0)} className="text-2xs px-1.5 py-1 rounded bg-slate-100 dark:bg-slate-700 hover:bg-teal-100 hover:text-teal-700 dark:hover:bg-teal-900/40 dark:hover:text-teal-300 text-slate-600 dark:text-slate-400 font-semibold transition-colors" title="Set to half day (4h)">4h</button>
         </div>
       )}
     </div>

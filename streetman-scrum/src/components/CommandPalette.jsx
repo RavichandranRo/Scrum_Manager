@@ -46,7 +46,7 @@ export const CommandPalette = ({ open, onClose, groups, theme }) => {
   let renderedGroupLabel = null;
 
   return (
-    <div className="fixed inset-0 z-[10000] flex items-start justify-center pt-24 px-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150" onClick={onClose}>
+    <div className="fixed inset-0 z-palette flex items-start justify-center pt-24 px-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150" onClick={onClose}>
       <div
         className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-4 duration-200"
         onClick={e => e.stopPropagation()}
@@ -61,7 +61,7 @@ export const CommandPalette = ({ open, onClose, groups, theme }) => {
             placeholder="Jump to a view, action, or teammate..."
             className="flex-1 bg-transparent outline-none text-slate-100 text-sm placeholder-slate-500"
           />
-          <kbd className="font-mono text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700 flex-shrink-0">Esc</kbd>
+          <kbd className="font-mono text-2xs bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700 flex-shrink-0">Esc</kbd>
         </div>
         <div className="max-h-80 overflow-y-auto py-2">
           {flatItems.length === 0 && (
@@ -73,7 +73,7 @@ export const CommandPalette = ({ open, onClose, groups, theme }) => {
             return (
               <React.Fragment key={item.id}>
                 {showGroupHeader && (
-                  <div className="px-4 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">{item.groupLabel}</div>
+                  <div className="px-4 pt-2 pb-1 text-2xs font-bold uppercase tracking-wider text-slate-500">{item.groupLabel}</div>
                 )}
                 <button
                   onMouseEnter={() => setActiveIndex(idx)}

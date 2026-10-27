@@ -9,7 +9,7 @@ export const TaskTextWithJira = ({ text, jiraId }) => {
   if (!id) return <>{text}</>;
   const remainder = text.replace(id, '').replace(/^[\s:\-–]+/, '').trim();
   const chip = (
-    <span className="inline-flex items-center font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-600/10 text-teal-700 dark:text-teal-400 border border-teal-600/25 align-middle mr-1.5">
+    <span className="inline-flex items-center font-mono text-2xs font-bold px-1.5 py-0.5 rounded bg-teal-600/10 text-teal-700 dark:text-teal-400 border border-teal-600/25 align-middle mr-1.5">
       {id}
     </span>
   );

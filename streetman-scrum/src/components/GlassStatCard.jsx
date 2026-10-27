@@ -13,7 +13,7 @@ export const GlassStatCard = ({ icon, label, value, valueSuffix = '', subLabel, 
         <div className="flex items-center justify-between">
           <p className={`text-xs font-semibold uppercase tracking-wide flex items-center gap-1.5 ${t.icon}`}>{icon} {label}</p>
           {typeof trend === 'number' && trend !== 0 && (
-            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 ${isGood ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'}`}>
+            <span className={`text-2xs font-bold px-1.5 py-0.5 rounded flex items-center gap-0.5 ${isGood ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'}`}>
               {trendUp ? '▲' : '▼'} {Math.abs(trend).toFixed(decimals)}{resolvedTrendSuffix}
             </span>
           )}

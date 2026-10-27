@@ -11,7 +11,7 @@ export const MobileHeader = ({
   currentUserProfile,
 }) => {
   return (
-    <div className="md:hidden flex items-center justify-between px-4 py-3 bg-slate-950 border-b border-slate-800 text-white sticky top-0 z-30 shadow-md">
+    <div className="md:hidden flex items-center justify-between px-4 py-3 bg-slate-950 border-b border-slate-800 text-white sticky top-0 z-header shadow-md">
       <div className="flex items-center gap-3">
         <button
           onClick={() => setMobileNavOpen(true)}
@@ -22,7 +22,7 @@ export const MobileHeader = ({
         </button>
         <div className="flex items-center gap-2">
           <span className="font-bold text-white text-base tracking-tight">ScrumMan</span>
-          <span className="text-[10px] bg-teal-900/50 text-teal-300 border border-teal-700/50 px-1.5 py-0.5 rounded uppercase font-mono font-semibold">
+          <span className="text-2xs bg-teal-900/50 text-teal-300 border border-teal-700/50 px-1.5 py-0.5 rounded uppercase font-mono font-semibold">
             {activeTab}
           </span>
         </div>

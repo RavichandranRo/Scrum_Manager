@@ -19,7 +19,7 @@ export const CircularProgress = ({ percent, size = 96, stroke = 9, color = '#0d9
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-xl font-bold text-slate-800 dark:text-white"><AnimatedCounter value={clamped} suffix="%" /></span>
-        {label && <span className="text-[9px] uppercase tracking-wide text-slate-400 font-semibold">{label}</span>}
+        {label && <span className="text-2xs uppercase tracking-wide text-slate-400 font-semibold">{label}</span>}
       </div>
     </div>
   );
