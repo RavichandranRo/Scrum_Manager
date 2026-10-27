@@ -400,7 +400,7 @@ export default function App() {
 
       <div className={`${sidebarPinned ? 'md:pl-60' : 'md:pl-16'} pl-0 transition-all duration-300`}>
         {dbError && (
-          <div className="w-full bg-red-500 text-white text-center py-2 text-sm flex items-center justify-center gap-2 font-bold shadow-md relative z-30">
+          <div className="w-full bg-red-500 text-white text-center py-2 text-sm flex items-center justify-center gap-2 font-bold shadow-md relative z-header">
             <WifiOff size={16} /> {dbError}
           </div>
         )}

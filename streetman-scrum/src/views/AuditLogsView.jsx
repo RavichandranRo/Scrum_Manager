@@ -216,7 +216,8 @@ export default function AuditLogsView({ data, showNotification }) {
         </div>
 
         {/* Logs Table */}
-        <div className="overflow-x-auto overflow-y-auto max-h-[600px] relative border border-slate-200 dark:border-slate-700 rounded-lg">
+        {/* Isolated stacking context: local z-10 / z-20 / z-30 table sticky layers are scoped to this container and do not leak globally */}
+        <div className="overflow-x-auto overflow-y-auto max-h-[600px] relative isolate border border-slate-200 dark:border-slate-700 rounded-lg">
           <table className="w-full border-collapse">
             <thead className="sticky top-0 z-20 shadow-sm bg-slate-100 dark:bg-slate-700">
               <tr>
@@ -337,7 +338,7 @@ export default function AuditLogsView({ data, showNotification }) {
       {/* Log Detail Modal */}
       {detailModalLog && (
         <div
-          className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
+          className="fixed inset-0 bg-black/60 z-modal flex items-center justify-center p-4 backdrop-blur-sm"
           onClick={(e) => { if (e.target === e.currentTarget) setDetailModalLog(null); }}
         >
           <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-lg p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4 animate-in zoom-in-95 duration-200">

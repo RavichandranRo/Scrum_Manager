@@ -6,7 +6,7 @@ export const QuickActionsBar = ({ actions, theme }) => {
   const [open, setOpen] = useState(false);
   if (!actions || actions.length === 0) return null;
   return (
-    <div className="fixed bottom-6 right-6 z-[9000] flex flex-col items-end gap-3" style={{ '--accent': theme.accent, '--accent-light': theme.accentLight }}>
+    <div className="fixed bottom-6 right-6 z-header flex flex-col items-end gap-3" style={{ '--accent': theme.accent, '--accent-light': theme.accentLight }}>
       {open && (
         <div className="flex flex-col items-end gap-2 mb-1">
           {actions.map((a, i) => (

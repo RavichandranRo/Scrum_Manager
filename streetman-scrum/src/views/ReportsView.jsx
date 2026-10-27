@@ -464,7 +464,7 @@ export default function ReportsView({ data, showNotification, users }) {
         {/* Member Drill-down Modal */}
         {drilldownMember && (
           <div
-            className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/60 z-modal flex items-center justify-center p-4 backdrop-blur-sm"
             onClick={() => setDrilldownMember(null)}
           >
             <div
