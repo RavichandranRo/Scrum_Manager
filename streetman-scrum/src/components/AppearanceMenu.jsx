@@ -206,7 +206,7 @@ export const AppearanceMenu = ({
             role="dialog"
             aria-label="Appearance settings"
             style={popoverStyle}
-            className="z-dropdown bg-surface-card border border-border-default rounded-md shadow-overlay p-3 text-text-primary overflow-y-auto overscroll-contain animate-in fade-in duration-150"
+            className="z-modal bg-surface-card border border-border-default rounded-md shadow-overlay p-3 text-text-primary overflow-y-auto overscroll-contain animate-in fade-in duration-150"
           >
             {/* Mode Radiogroup Section */}
             <div className="mb-3">

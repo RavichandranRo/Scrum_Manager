@@ -63,6 +63,9 @@
   --accent-hover: #0f766e;
   --accent-subtle: #f0fdfa;
   --on-accent: #ffffff;
+  --accent-light: #2dd4bf;
+  --accent-deep: #115e59;
+  --hero-via: #042f2e;
 }
 
 [data-mode="dark"] {
@@ -110,6 +113,9 @@
   --accent-hover: #2dd4bf;
   --accent-subtle: #042f2e;
   --on-accent: #042f2e;
+  --accent-light: #2dd4bf;
+  --accent-deep: #115e59;
+  --hero-via: #042f2e;
 }
 
 /* --- THEME ACCENTS --- */
@@ -118,6 +124,9 @@
   --accent-hover: #0f766e;
   --accent-subtle: #f0fdfa;
   --on-accent: #ffffff;
+  --accent-light: #2dd4bf;
+  --accent-deep: #115e59;
+  --hero-via: #042f2e;
 }
 [data-theme="midnight"][data-mode="dark"] {
   --accent: #14b8a6;
@@ -131,6 +140,9 @@
   --accent-hover: #065f46;
   --accent-subtle: #ecfdf5;
   --on-accent: #ffffff;
+  --accent-light: #34d399;
+  --accent-deep: #065f46;
+  --hero-via: #064e3b;
 }
 [data-theme="emerald"][data-mode="dark"] {
   --accent: #10b981;
@@ -144,6 +156,9 @@
   --accent-hover: #0369a1;
   --accent-subtle: #f0f9ff;
   --on-accent: #ffffff;
+  --accent-light: #38bdf8;
+  --accent-deep: #075985;
+  --hero-via: #0c4a6e;
 }
 [data-theme="ocean"][data-mode="dark"] {
   --accent: #38bdf8;
@@ -157,6 +172,9 @@
   --accent-hover: #6d28d9;
   --accent-subtle: #f5f3ff;
   --on-accent: #ffffff;
+  --accent-light: #a78bfa;
+  --accent-deep: #5b21b6;
+  --hero-via: #3b0764;
 }
 [data-theme="purple"][data-mode="dark"] {
   --accent: #a78bfa;
@@ -170,6 +188,9 @@
   --accent-hover: #9a3412;
   --accent-subtle: #fff7ed;
   --on-accent: #ffffff;
+  --accent-light: #fb923c;
+  --accent-deep: #9a3412;
+  --hero-via: #7c2d12;
 }
 [data-theme="sunset"][data-mode="dark"] {
   --accent: #fb923c;
@@ -183,6 +204,11 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-subtle: var(--accent-subtle);
   --color-on-accent: var(--on-accent);
+
+  /* Interim tokens that preserve the old theme object's look. Remove in the Dashboard hero redesign (Phase 4). */
+  --color-accent-light: var(--accent-light);
+  --color-accent-deep: var(--accent-deep);
+  --color-hero-via: var(--hero-via);
 
   --color-surface-canvas: var(--surface-canvas);
   --color-surface-card: var(--surface-card);
