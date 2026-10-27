@@ -51,7 +51,7 @@ export const AppModal = ({ open, type, title, message, inputValue, placeholder, 
               value={inputValue}
               placeholder={placeholder || ''}
               onChange={(e) => onChange(e.target.value)}
-              className="w-full rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-4 py-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 dark:focus:ring-teal-500/20"
+              className="w-full rounded-2xl border border-border-default bg-surface-card px-4 py-3 text-sm text-text-primary outline-none focus:border-accent focus:ring-2 focus:ring-accent"
             />
           )}
         </div>

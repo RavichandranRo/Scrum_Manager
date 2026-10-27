@@ -90,7 +90,7 @@ export const USERS_DATA = activeProfile.users;
 export const JIRA_BASE_URL = 'https://dhyan.atlassian.net/browse/';
 
 // --- GLOBAL STYLES ---
-export const inputBase = "border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm px-3 py-2 outline-none transition-all duration-300 focus:ring-2 focus:ring-teal-500 focus:ring-offset-1 dark:focus:ring-teal-400 dark:focus:ring-offset-1 focus:border-teal-500 rounded-lg disabled:bg-slate-100 dark:disabled:bg-slate-900 disabled:text-slate-400 dark:disabled:text-slate-500 disabled:cursor-not-allowed placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm hover:shadow-md";
+export const inputBase = "border border-border-default bg-surface-card text-text-primary text-sm px-3 py-2 outline-none transition-all duration-300 focus:ring-2 focus:ring-accent focus:ring-offset-1 focus:ring-offset-surface-card focus:border-accent rounded-lg disabled:bg-surface-subtle disabled:text-text-muted disabled:cursor-not-allowed placeholder:text-text-muted shadow-sm hover:shadow-md";
 
 // Material Design CSS animations (injected into page head)
 export const materialDesignStyles = `
