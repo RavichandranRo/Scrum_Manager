@@ -70,19 +70,21 @@ export default function App() {
     applyTheme(themeKey);
   }, [themeKey]);
 
+  const [mode, setMode] = useState(() => getStoredMode());
   useEffect(() => {
-    const mode = getStoredMode();
     applyMode(mode);
+  }, [mode]);
 
+  useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const handleMediaChange = () => {
-      if (getStoredMode() === 'system') {
+      if (mode === 'system') {
         applyMode('system');
       }
     };
     media.addEventListener('change', handleMediaChange);
     return () => media.removeEventListener('change', handleMediaChange);
-  }, []);
+  }, [mode]);
   const [sidebarPinned, setSidebarPinned] = useState(() => {
     try { return localStorage.getItem('scrum_sidebar_pinned') === 'true'; } catch { return false; }
   });
@@ -327,6 +329,10 @@ export default function App() {
     handleLogin,
     handleLogout,
     handleChangePin,
+    mode,
+    setMode,
+    themeKey,
+    setThemeKey,
   });
 
   // --- RENDER ---
@@ -374,6 +380,8 @@ export default function App() {
         theme={theme}
         themeKey={themeKey}
         setThemeKey={setThemeKey}
+        mode={mode}
+        setMode={setMode}
         currentUserProfile={currentUserProfile}
         usersState={usersState}
         handleLogin={handleLogin}

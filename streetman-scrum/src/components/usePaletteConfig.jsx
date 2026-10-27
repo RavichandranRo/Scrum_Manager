@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
 import {
   PlusCircle, Users, KanbanSquare, Activity, GitCommit,
-  FileSpreadsheet, History, UserCog, Lock, LogOut, User, Mail
+  FileSpreadsheet, History, UserCog, Lock, LogOut, User, Mail,
+  Sun, Moon, Monitor, Palette
 } from 'lucide-react';
+import { THEME_PRESETS } from '../theme/themes';
 
 export function usePaletteConfig({
   currentUserProfile,
@@ -13,6 +15,10 @@ export function usePaletteConfig({
   handleLogin,
   handleLogout,
   handleChangePin,
+  mode,
+  setMode,
+  themeKey,
+  setThemeKey,
 }) {
   const paletteGroups = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -31,6 +37,33 @@ export function usePaletteConfig({
       navItems.push({ id: 'nav-admin', label: 'Admin', icon: <UserCog size={15} />, onSelect: () => setActiveTab('admin') });
     }
 
+    const appearanceItems = [
+      {
+        id: 'theme-light',
+        label: `Theme: Light${mode === 'light' ? ' (current)' : ''}`,
+        icon: <Sun size={15} />,
+        onSelect: () => setMode?.('light'),
+      },
+      {
+        id: 'theme-dark',
+        label: `Theme: Dark${mode === 'dark' ? ' (current)' : ''}`,
+        icon: <Moon size={15} />,
+        onSelect: () => setMode?.('dark'),
+      },
+      {
+        id: 'theme-system',
+        label: `Theme: System (Auto)${mode === 'system' ? ' (current)' : ''}`,
+        icon: <Monitor size={15} />,
+        onSelect: () => setMode?.('system'),
+      },
+      ...Object.entries(THEME_PRESETS).map(([key, t]) => ({
+        id: `accent-${key}`,
+        label: `Accent: ${t.name}${themeKey === key ? ' (current)' : ''}`,
+        icon: <Palette size={15} />,
+        onSelect: () => setThemeKey?.(key),
+      })),
+    ];
+
     const actionItems = [
       { id: 'action-pin', label: 'Change PIN', icon: <Lock size={15} />, onSelect: () => handleChangePin(currentUserProfile) },
       { id: 'action-logout', label: 'Sign Out', icon: <LogOut size={15} />, onSelect: handleLogout },
@@ -38,6 +71,7 @@ export function usePaletteConfig({
 
     const groups = [
       { label: 'Navigate', items: navItems },
+      { label: 'Appearance', items: appearanceItems },
       { label: 'Actions', items: actionItems },
     ];
 
@@ -55,7 +89,7 @@ export function usePaletteConfig({
     }
 
     return groups;
-  }, [currentUserProfile, isAdmin, isScrumMaster, usersState]);
+  }, [currentUserProfile, isAdmin, isScrumMaster, usersState, mode, setMode, themeKey, setThemeKey, setActiveTab, handleChangePin, handleLogout, handleLogin]);
 
   const quickActions = useMemo(() => {
     if (!currentUserProfile) return [];
@@ -78,7 +112,7 @@ export function usePaletteConfig({
       onSelect: () => isAdmin ? setActiveTab('admin') : handleChangePin(currentUserProfile)
     });
     return actions;
-  }, [currentUserProfile, isAdmin, isScrumMaster]);
+  }, [currentUserProfile, isAdmin, isScrumMaster, setActiveTab, handleChangePin]);
 
   return { paletteGroups, quickActions };
 }

@@ -3,8 +3,8 @@ import {
   PlusCircle, Users, KanbanSquare, Activity, GitCommit, FileSpreadsheet,
   History, UserCog, ChevronDown, LayoutDashboard, Search, Lock, LogOut, X
 } from 'lucide-react';
-import { THEME_PRESETS } from '../theme/themes';
 import Avatar from './Avatar';
+import { AppearanceMenu } from './AppearanceMenu';
 
 export const SIDEBAR_NAV_ITEMS = [
   { id: 'input', label: 'Daily Input', icon: <PlusCircle size={20} /> },
@@ -17,6 +17,7 @@ export const SIDEBAR_NAV_ITEMS = [
 
 export const SidebarNav = ({
   activeTab, setActiveTab, isScrumMaster, isAdmin, theme, themeKey, setThemeKey,
+  mode, setMode,
   currentUserProfile, usersState, handleLogin, handleChangePin, handleLogout, setPaletteOpen,
   pinned, setPinned, mobileOpen, setMobileOpen,
   serverConnected = true, setShortcutsOpen
@@ -106,19 +107,14 @@ export const SidebarNav = ({
           })}
         </nav>
 
-      <div className="px-2 py-2.5 border-t border-slate-800 flex-shrink-0 overflow-hidden">
-        {expanded && <p className="text-2xs uppercase tracking-wider text-slate-500 font-semibold px-2 mb-1.5 whitespace-nowrap">Theme</p>}
-        <div className={`flex gap-1.5 px-2 flex-wrap ${expanded ? '' : 'flex-col items-center gap-2'}`}>
-          {Object.entries(THEME_PRESETS).map(([key, t]) => (
-            <button
-              key={key}
-              onClick={() => setThemeKey(key)}
-              title={t.name}
-              className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-110 flex-shrink-0 ${themeKey === key ? 'border-white' : 'border-transparent'}`}
-              style={{ backgroundColor: t.swatch }}
-            />
-          ))}
-        </div>
+      <div className="px-2 py-2 border-t border-slate-800 flex-shrink-0">
+        <AppearanceMenu
+          mode={mode}
+          setMode={setMode}
+          themeKey={themeKey}
+          setThemeKey={setThemeKey}
+          expanded={expanded || mobileOpen}
+        />
       </div>
 
       <div className="px-2 py-2 border-t border-slate-800 flex flex-col gap-1 flex-shrink-0">
