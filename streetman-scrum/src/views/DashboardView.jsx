@@ -14,11 +14,11 @@ import {
   Search,
   Clock,
   RefreshCw,
-  X,
   Copy,
   Send,
   ExternalLink
 } from 'lucide-react';
+import { Modal } from '../components/ui';
 import { getTheme } from '../theme/themes';
 import { inputBase } from '../lib/constants';
 import {
@@ -84,16 +84,6 @@ export default function DashboardView({
     address: 'admin@company.com',
     to: 'smscrum@dhyan.com'
   });
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape' && generatedContent) {
-        setGeneratedContent(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [generatedContent]);
 
   const dailyData = useMemo(() => {
     return data
@@ -1133,165 +1123,158 @@ if __name__ == '__main__':
           </div>
         </div>
       )}
-      {generatedContent && (
-        <div
-          className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
-          onClick={(e) => { if (e.target === e.currentTarget) setGeneratedContent(null); }}
-        >
-          <div className={`bg-white dark:bg-slate-800 rounded-2xl w-full ${generatedContent?.includes('teams') ? 'max-w-2xl' : 'max-w-4xl'} max-h-[90vh] flex flex-col shadow-2xl transition-all duration-200`}>
-            <div className="p-4 border-b dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50 rounded-t-2xl">
-              <h3 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
-                {generatedContent === 'email' ? 'Email & Python Automation' :
-                  generatedContent === 'reminders' ? 'Send Reminders' :
-                  generatedContent === 'teams-start' ? 'Teams Post — Today’s Plan' :
-                  generatedContent === 'teams-end' ? 'Teams Post — Day End Actuals' :
-                  'Teams Post'}
-              </h3>
-              <button onClick={() => setGeneratedContent(null)} className="text-slate-500 hover:text-slate-800 dark:hover:text-white"><X size={20} /></button>
+      <Modal
+        open={Boolean(generatedContent)}
+        onClose={() => setGeneratedContent(null)}
+        title={
+          generatedContent === 'email' ? 'Email & Python Automation' :
+            generatedContent === 'reminders' ? 'Send Reminders' :
+            generatedContent === 'teams-start' ? 'Teams Post — Today’s Plan' :
+            generatedContent === 'teams-end' ? 'Teams Post — Day End Actuals' :
+            'Teams Post'
+        }
+        size="lg"
+      >
+        {generatedContent === 'reminders' && (
+          <div className="bg-white dark:bg-slate-800 p-6 rounded shadow">
+            <h4 className="font-bold mb-4 text-slate-700 dark:text-slate-200">Missing Submissions:</h4>
+            <div className="space-y-3 mb-6">
+              {missingUsers.length === 0 ? <p className="text-green-600 dark:text-green-400">All caught up!</p> : missingUsers.map(u => (
+                <div key={u.id} className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-700/50 p-3 rounded border border-slate-100 dark:border-slate-600">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle size={14} className="text-amber-500" />
+                    <span className="font-medium text-slate-700 dark:text-slate-200">{u.name}</span>
+                  </div>
+                  <button
+                    onClick={() => copyToClipboard(`Hello @${u.name}, gentle reminder to update your scrum status for today.`)}
+                    className="text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 hover:bg-teal-50 dark:hover:bg-teal-900/30 text-teal-600 dark:text-teal-400 px-3 py-1.5 rounded flex items-center gap-1 transition"
+                    title="Copy reminder for this person"
+                  >
+                    <Copy size={12} /> Copy
+                  </button>
+                </div>
+              ))}
+            </div>
+            {missingUsers.length > 0 && (
+              <button onClick={() => copyToClipboard(generateReminderText())} className="w-full py-3 bg-red-600 text-white rounded font-bold hover:bg-red-700 shadow flex items-center justify-center gap-2 transition">
+                <Bell size={18} /> Copy Group Reminder
+              </button>
+            )}
+          </div>
+        )}
+
+        {generatedContent === 'email' && (
+          <div className="space-y-6">
+            <div className="bg-white dark:bg-slate-800 p-6 rounded shadow border-l-4 border-green-500">
+              <h4 className="font-bold text-slate-800 dark:text-white mb-2 flex items-center gap-2">
+                <Download size={18} className="text-green-600 dark:text-green-400" /> Download Python Script (Outlook)
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Download a Python script that sends the report using local Outlook Desktop when executed.</p>
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <input type="text" placeholder="Your Email" className={inputBase} value={emailConfig.address} onChange={e => setEmailConfig({ ...emailConfig, address: e.target.value })} />
+                <input type="text" placeholder="Recipient Emails (comma separated)" className={`col-span-2 ${inputBase}`} value={emailConfig.to} onChange={e => setEmailConfig({ ...emailConfig, to: e.target.value })} />
+              </div>
+              <div className="space-y-3">
+                <button onClick={downloadOutlookScript} className="w-full py-2 bg-green-600 text-white rounded font-bold hover:bg-green-700 text-sm">Download .py Script</button>
+              </div>
             </div>
 
-            <div className="p-6 overflow-y-auto bg-slate-100 dark:bg-slate-900 flex-1">
-              {generatedContent === 'reminders' && (
-                <div className="bg-white dark:bg-slate-800 p-6 rounded shadow">
-                  <h4 className="font-bold mb-4 text-slate-700 dark:text-slate-200">Missing Submissions:</h4>
-                  <div className="space-y-3 mb-6">
-                    {missingUsers.length === 0 ? <p className="text-green-600 dark:text-green-400">All caught up!</p> : missingUsers.map(u => (
-                      <div key={u.id} className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-700/50 p-3 rounded border border-slate-100 dark:border-slate-600">
-                        <div className="flex items-center gap-2">
-                          <AlertTriangle size={14} className="text-amber-500" />
-                          <span className="font-medium text-slate-700 dark:text-slate-200">{u.name}</span>
-                        </div>
-                        <button
-                          onClick={() => copyToClipboard(`Hello @${u.name}, gentle reminder to update your scrum status for today.`)}
-                          className="text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 hover:bg-teal-50 dark:hover:bg-teal-900/30 text-teal-600 dark:text-teal-400 px-3 py-1.5 rounded flex items-center gap-1 transition"
-                          title="Copy reminder for this person"
-                        >
-                          <Copy size={12} /> Copy
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                  {missingUsers.length > 0 && (
-                    <button onClick={() => copyToClipboard(generateReminderText())} className="w-full py-3 bg-red-600 text-white rounded font-bold hover:bg-red-700 shadow flex items-center justify-center gap-2 transition">
-                      <Bell size={18} /> Copy Group Reminder
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {generatedContent === 'email' && (
-                <div className="space-y-6">
-                  <div className="bg-white dark:bg-slate-800 p-6 rounded shadow border-l-4 border-green-500">
-                    <h4 className="font-bold text-slate-800 dark:text-white mb-2 flex items-center gap-2">
-                      <Download size={18} className="text-green-600 dark:text-green-400" /> Download Python Script (Outlook)
-                    </h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Download a Python script that sends the report using local Outlook Desktop when executed.</p>
-                    <div className="grid grid-cols-2 gap-4 mb-4">
-                      <input type="text" placeholder="Your Email" className={inputBase} value={emailConfig.address} onChange={e => setEmailConfig({ ...emailConfig, address: e.target.value })} />
-                      <input type="text" placeholder="Recipient Emails (comma separated)" className={`col-span-2 ${inputBase}`} value={emailConfig.to} onChange={e => setEmailConfig({ ...emailConfig, to: e.target.value })} />
-                    </div>
-                    <div className="space-y-3">
-                      <button onClick={downloadOutlookScript} className="w-full py-2 bg-green-600 text-white rounded font-bold hover:bg-green-700 text-sm">Download .py Script</button>
-                    </div>
-                  </div>
-
-                  <div className="bg-white dark:bg-slate-800 p-6 rounded shadow">
-                    <div className="flex justify-between items-center mb-4">
-                      <h4 className="font-bold text-slate-700 dark:text-slate-200">Email Preview</h4>
-                      <button onClick={() => copyHtmlToClipboard('email-template')} className="text-sm text-teal-600 dark:text-teal-400 hover:underline font-semibold">📋 Copy HTML</button>
-                    </div>
-                    {/* Rendered directly from buildOutlookEmailHtml so the preview and the copied
-                        HTML can never drift out of sync with each other. */}
-                    <div
-                      id="email-template"
-                      className="border dark:border-slate-600 overflow-auto max-h-96 text-slate-800 dark:text-slate-200"
-                      style={{ backgroundColor: '#f8fafc' }}
-                      dangerouslySetInnerHTML={{ __html: buildOutlookEmailHtml(selectedDate || getTodayString(), assignedSM, dailyData) }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {generatedContent?.includes('teams') && (
-                <div className="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm h-full flex flex-col space-y-4">
-                  {/* Teams Webhook Configuration & Direct Action */}
-                  <div className="bg-slate-50 dark:bg-slate-900/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                        <Send size={13} className="text-purple-600 dark:text-purple-400" />
-                        Teams Incoming Webhook / Power Automate URL
-                      </label>
-                      <span className="text-[11px] text-slate-400">Auto-saved</span>
-                    </div>
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        type="url"
-                        value={teamsWebhookUrl}
-                        onChange={(e) => updateTeamsWebhookUrl(e.target.value)}
-                        placeholder="https://... (Teams Webhook or Power Automate URL)"
-                        className={`flex-1 text-xs font-mono py-2 ${inputBase}`}
-                      />
-                      <button
-                        onClick={() => sendTeamsWebhook(generatedContent === 'teams-start' ? 'start' : 'end')}
-                        disabled={isPostingTeams || !teamsWebhookUrl.trim()}
-                        className="px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-400 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm active:scale-95 shrink-0"
-                      >
-                        {isPostingTeams ? (
-                          <>
-                            <RefreshCw size={13} className="animate-spin" />
-                            Posting...
-                          </>
-                        ) : (
-                          <>
-                            <Send size={13} />
-                            Post to Teams
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Message Content Preview */}
-                  <div className="flex-1 flex flex-col min-h-[220px]">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-                        Message Preview
-                      </span>
-                      <span className="text-xs text-slate-400 font-medium">
-                        {generatedContent === 'teams-start' ? "Today's Plan" : "Day End Actuals"}
-                      </span>
-                    </div>
-                    <textarea
-                      readOnly
-                      className="flex-1 w-full p-3.5 font-mono text-xs leading-relaxed resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 shadow-inner focus:outline-none"
-                      rows={10}
-                      value={generateTeamsText(generatedContent === 'teams-start' ? 'start' : 'end')}
-                    />
-                  </div>
-
-                  {/* Actions: Copy & Open Teams */}
-                  <div className="flex gap-2.5 pt-1">
-                    <button
-                      onClick={() => copyToClipboard(generateTeamsText(generatedContent === 'teams-start' ? 'start' : 'end'))}
-                      className="flex-1 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl font-semibold text-xs shadow-md hover:shadow-lg flex items-center justify-center gap-2 transition active:scale-95"
-                    >
-                      <Copy size={15} /> Copy Text to Clipboard
-                    </button>
-                    <a
-                      href="https://teams.microsoft.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 py-2.5 bg-white dark:bg-slate-700 text-slate-700 dark:text-white border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600 rounded-xl font-semibold text-xs shadow-sm flex items-center justify-center gap-2 no-underline transition active:scale-95"
-                    >
-                      <ExternalLink size={15} /> Open Teams App
-                    </a>
-                  </div>
-                </div>
-              )}
+            <div className="bg-white dark:bg-slate-800 p-6 rounded shadow">
+              <div className="flex justify-between items-center mb-4">
+                <h4 className="font-bold text-slate-700 dark:text-slate-200">Email Preview</h4>
+                <button onClick={() => copyHtmlToClipboard('email-template')} className="text-sm text-teal-600 dark:text-teal-400 hover:underline font-semibold">📋 Copy HTML</button>
+              </div>
+              {/* Rendered directly from buildOutlookEmailHtml so the preview and the copied
+                  HTML can never drift out of sync with each other. */}
+              <div className="overflow-x-auto">
+                <div
+                  id="email-template"
+                  className="border dark:border-slate-600 overflow-auto max-h-96 text-slate-800 dark:text-slate-200"
+                  style={{ backgroundColor: '#f8fafc' }}
+                  dangerouslySetInnerHTML={{ __html: buildOutlookEmailHtml(selectedDate || getTodayString(), assignedSM, dailyData) }}
+                />
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+
+        {generatedContent?.includes('teams') && (
+          <div className="bg-white dark:bg-slate-800 p-5 rounded-xl shadow-sm h-full flex flex-col space-y-4">
+            {/* Teams Webhook Configuration & Direct Action */}
+            <div className="bg-slate-50 dark:bg-slate-900/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Send size={13} className="text-purple-600 dark:text-purple-400" />
+                  Teams Incoming Webhook / Power Automate URL
+                </label>
+                <span className="text-[11px] text-slate-400">Auto-saved</span>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="url"
+                  value={teamsWebhookUrl}
+                  onChange={(e) => updateTeamsWebhookUrl(e.target.value)}
+                  placeholder="https://... (Teams Webhook or Power Automate URL)"
+                  className={`flex-1 text-xs font-mono py-2 ${inputBase}`}
+                />
+                <button
+                  onClick={() => sendTeamsWebhook(generatedContent === 'teams-start' ? 'start' : 'end')}
+                  disabled={isPostingTeams || !teamsWebhookUrl.trim()}
+                  className="px-4 py-2 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-400 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm active:scale-95 shrink-0"
+                >
+                  {isPostingTeams ? (
+                    <>
+                      <RefreshCw size={13} className="animate-spin" />
+                      Posting...
+                    </>
+                  ) : (
+                    <>
+                      <Send size={13} />
+                      Post to Teams
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Message Content Preview */}
+            <div className="flex-1 flex flex-col min-h-[220px]">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+                  Message Preview
+                </span>
+                <span className="text-xs text-slate-400 font-medium">
+                  {generatedContent === 'teams-start' ? "Today's Plan" : "Day End Actuals"}
+                </span>
+              </div>
+              <textarea
+                readOnly
+                className="flex-1 w-full p-3.5 font-mono text-xs leading-relaxed resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 shadow-inner focus:outline-none"
+                rows={10}
+                value={generateTeamsText(generatedContent === 'teams-start' ? 'start' : 'end')}
+              />
+            </div>
+
+            {/* Actions: Copy & Open Teams */}
+            <div className="flex gap-2.5 pt-1">
+              <button
+                onClick={() => copyToClipboard(generateTeamsText(generatedContent === 'teams-start' ? 'start' : 'end'))}
+                className="flex-1 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl font-semibold text-xs shadow-md hover:shadow-lg flex items-center justify-center gap-2 transition active:scale-95"
+              >
+                <Copy size={15} /> Copy Text to Clipboard
+              </button>
+              <a
+                href="https://teams.microsoft.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 py-2.5 bg-white dark:bg-slate-700 text-slate-700 dark:text-white border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600 rounded-xl font-semibold text-xs shadow-sm flex items-center justify-center gap-2 no-underline transition active:scale-95"
+              >
+                <ExternalLink size={15} /> Open Teams App
+              </a>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
