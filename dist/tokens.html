@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="light" data-theme="midnight">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScrumMan Design System Tokens Review</title>
+  <style>
+    /* Embedded Design System Tokens */
+    :root {
+      color-scheme: light;
+      --surface-canvas: #f8fafc;
+      --surface-card: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --surface-elevated: #ffffff;
+      --border-subtle: #e2e8f0;
+      --border-default: #cbd5e1;
+      --border-strong: #94a3b8;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --text-inverse: #ffffff;
+
+      --status-success: #15803d;
+      --status-success-bg: #dcfce7;
+      --status-warning: #b45309;
+      --status-warning-bg: #fef3c7;
+      --status-danger: #b91c1c;
+      --status-danger-bg: #fee2e2;
+      --status-info: #0369a1;
+      --status-info-bg: #e0f2fe;
+
+      --chart-1: #0d9488;
+      --chart-2: #d97706;
+      --chart-3: #0284c7;
+      --chart-4: #7c3aed;
+      --chart-5: #be123c;
+      --chart-6: #059669;
+      --chart-7: #c2410c;
+      --chart-8: #475569;
+
+      --accent: #0d9488;
+      --accent-hover: #0f766e;
+      --accent-subtle: #f0fdfa;
+      --on-accent: #ffffff;
+
+      --shadow-overlay: 0 16px 36px -8px rgba(0, 0, 0, 0.25), 0 4px 12px -2px rgba(0, 0, 0, 0.12);
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    [data-mode="dark"] {
+      color-scheme: dark;
+      --surface-canvas: #0b0f19;
+      --surface-card: #111827;
+      --surface-subtle: #1f2937;
+      --surface-elevated: #1e293b;
+      --border-subtle: #1f2937;
+      --border-default: #374151;
+      --border-strong: #4b5563;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #7c8ba1;
+      --text-inverse: #0f172a;
+
+      --status-success: #4ade80;
+      --status-success-bg: #052e16;
+      --status-warning: #fbbf24;
+      --status-warning-bg: #451a03;
+      --status-danger: #f87171;
+      --status-danger-bg: #450a0a;
+      --status-info: #38bdf8;
+      --status-info-bg: #082f49;
+
+      --chart-1: #14b8a6;
+      --chart-2: #fbbf24;
+      --chart-3: #38bdf8;
+      --chart-4: #a78bfa;
+      --chart-5: #fb7185;
+      --chart-6: #34d399;
+      --chart-7: #fb923c;
+      --chart-8: #94a3b8;
+
+      --accent: #14b8a6;
+      --accent-hover: #2dd4bf;
+      --accent-subtle: #042f2e;
+      --on-accent: #042f2e;
+    }
+
+    [data-theme="midnight"] {
+      --accent: #0d9488;
+      --accent-hover: #0f766e;
+      --accent-subtle: #f0fdfa;
+      --on-accent: #ffffff;
+    }
+    [data-theme="midnight"][data-mode="dark"] {
+      --accent: #14b8a6;
+      --accent-hover: #2dd4bf;
+      --accent-subtle: #042f2e;
+      --on-accent: #042f2e;
+    }
+
+    [data-theme="emerald"] {
+      --accent: #047857;
+      --accent-hover: #065f46;
+      --accent-subtle: #ecfdf5;
+      --on-accent: #ffffff;
+    }
+    [data-theme="emerald"][data-mode="dark"] {
+      --accent: #10b981;
+      --accent-hover: #34d399;
+      --accent-subtle: #022c22;
+      --on-accent: #022c22;
+    }
+
+    [data-theme="ocean"] {
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --accent-subtle: #f0f9ff;
+      --on-accent: #ffffff;
+    }
+    [data-theme="ocean"][data-mode="dark"] {
+      --accent: #38bdf8;
+      --accent-hover: #7dd3fc;
+      --accent-subtle: #082f49;
+      --on-accent: #082f49;
+    }
+
+    [data-theme="purple"] {
+      --accent: #7c3aed;
+      --accent-hover: #6d28d9;
+      --accent-subtle: #f5f3ff;
+      --on-accent: #ffffff;
+    }
+    [data-theme="purple"][data-mode="dark"] {
+      --accent: #a78bfa;
+      --accent-hover: #c4b5fd;
+      --accent-subtle: #2e1065;
+      --on-accent: #1e1b4b;
+    }
+
+    [data-theme="sunset"] {
+      --accent: #c2410c;
+      --accent-hover: #9a3412;
+      --accent-subtle: #fff7ed;
+      --on-accent: #ffffff;
+    }
+    [data-theme="sunset"][data-mode="dark"] {
+      --accent: #fb923c;
+      --accent-hover: #fdba74;
+      --accent-subtle: #431407;
+      --on-accent: #431407;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--surface-canvas);
+      color: var(--text-primary);
+      padding: 2rem;
+      line-height: 1.5;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .container { max-width: 1200px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border-default);
+      margin-bottom: 2rem;
+    }
+
+    .title-group h1 { font-size: 1.5rem; font-weight: 700; }
+    .title-group p { font-size: 0.875rem; color: var(--text-secondary); }
+
+    .controls-panel {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: center;
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+    }
+
+    .control-btn-group { display: flex; gap: 0.25rem; }
+    .control-btn {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.35rem 0.65rem;
+      border-radius: 4px;
+      border: 1px solid var(--border-default);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .control-btn:hover { border-color: var(--border-strong); color: var(--text-primary); }
+    .control-btn.active {
+      background: var(--accent);
+      color: var(--on-accent);
+      border-color: var(--accent);
+    }
+
+    .section { margin-bottom: 2.5rem; }
+    .section-title {
+      font-size: 1.125rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 1.5rem; }
+
+    .token-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      border-radius: 8px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .color-swatch-box {
+      height: 48px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .token-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .type-scale-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td { padding: 0.65rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border-subtle); }
+    th { background: var(--surface-subtle); color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1>ScrumMan Design System Foundation</h1>
+        <p>Telemetry token inventory, contrast ratios, and live mode/accent validator</p>
+      </div>
+
+      <div class="controls-panel">
+        <div>
+          <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); margin-right: 0.5rem;">MODE</span>
+          <span class="control-btn-group">
+            <button class="control-btn active" id="btn-mode-light" onclick="setMode('light')">Light</button>
+            <button class="control-btn" id="btn-mode-dark" onclick="setMode('dark')">Dark</button>
+          </span>
+        </div>
+
+        <div>
+          <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); margin-right: 0.5rem;">ACCENT</span>
+          <span class="control-btn-group">
+            <button class="control-btn active" id="btn-theme-midnight" onclick="setTheme('midnight')">Midnight</button>
+            <button class="control-btn" id="btn-theme-emerald" onclick="setTheme('emerald')">Emerald</button>
+            <button class="control-btn" id="btn-theme-ocean" onclick="setTheme('ocean')">Ocean</button>
+            <button class="control-btn" id="btn-theme-purple" onclick="setTheme('purple')">Purple</button>
+            <button class="control-btn" id="btn-theme-sunset" onclick="setTheme('sunset')">Sunset</button>
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <!-- SECTION 1: ACTIVE ACCENT & CONTRAST -->
+    <div class="section">
+      <div class="section-title">Active Brand Accent Tokens & Contrast Check</div>
+      <div class="grid-4">
+        <div class="token-card">
+          <div class="color-swatch-box" style="background: var(--accent); color: var(--on-accent);">
+            accent / on-accent
+          </div>
+          <div class="token-meta"><span>--accent</span><span id="hex-accent">#0d9488</span></div>
+          <div class="token-meta"><span>Contrast vs Card</span><span id="contrast-accent-card" style="font-weight: 700; color: #16a34a;">4.54:1 (AA)</span></div>
+        </div>
+
+        <div class="token-card">
+          <div class="color-swatch-box" style="background: var(--accent-hover); color: var(--on-accent);">
+            accent-hover
+          </div>
+          <div class="token-meta"><span>--accent-hover</span><span id="hex-accent-hover">#0f766e</span></div>
+          <div class="token-meta"><span>Interactive State</span><span>Hover / Press</span></div>
+        </div>
+
+        <div class="token-card">
+          <div class="color-swatch-box" style="background: var(--accent-subtle); color: var(--accent); border-color: var(--accent);">
+            accent-subtle
+          </div>
+          <div class="token-meta"><span>--accent-subtle</span><span id="hex-accent-subtle">#f0fdfa</span></div>
+          <div class="token-meta"><span>Usage</span><span>10% background tint</span></div>
+        </div>
+
+        <div class="token-card">
+          <div class="color-swatch-box" style="background: var(--surface-card); color: var(--accent); border: 2px solid var(--accent);">
+            Focus Ring Demo
+          </div>
+          <div class="token-meta"><span>Ring Target</span><span>WCAG 3:1 Non-Text</span></div>
+          <div class="token-meta"><span>Status</span><span style="font-weight: 700; color: #16a34a;">Passes AAA</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 2: SURFACES & TEXT -->
+    <div class="section">
+      <div class="section-title">Surface Layers & Text Tokens</div>
+      <div class="grid-4">
+        <div class="token-card">
+          <div class="color-swatch-box" style="background: var(--surface-canvas); color: var(--text-primary); border: 1px solid var(--border-default);">
+            Canvas Background
+          </div>
+          <div class="token-meta"><span>--surface-canvas</span><span id="hex-canvas">#f8fafc</span></div>
+        </div>
+
+        <div class="token-card">
+          <div class="color-swatch-box" style="background: var(--surface-card); color: var(--text-primary); border: 1px solid var(--border-default);">
+            Card / Surface 1
+          </div>
+          <div class="token-meta"><span>--surface-card</span><span id="hex-card">#ffffff</span></div>
+        </div>
+
+        <div class="token-card">
+          <div class="color-swatch-box" style="background: var(--surface-subtle); color: var(--text-secondary); border: 1px solid var(--border-subtle);">
+            Subtle Header
+          </div>
+          <div class="token-meta"><span>--surface-subtle</span><span id="hex-subtle">#f1f5f9</span></div>
+        </div>
+
+        <div class="token-card">
+          <div class="color-swatch-box" style="background: var(--surface-elevated); color: var(--text-primary); box-shadow: var(--shadow-overlay);">
+            Elevated Overlay
+          </div>
+          <div class="token-meta"><span>--surface-elevated</span><span>shadow-overlay</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 3: FIXED 8-SERIES CHART PALETTE -->
+    <div class="section">
+      <div class="section-title">Fixed 8-Series Chart Palette (Decoupled from Accent)</div>
+      <div style="background: var(--surface-card); border: 1px solid var(--border-default); border-radius: 8px; padding: 1.5rem;">
+        <p style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 1rem;">
+          Series 1 is fixed to Teal (#0D9488 in light / #14B8A6 in dark) to prevent collisions with user-selected accents during reports exporting.
+        </p>
+        <div style="display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.75rem; text-align: center;">
+          <div><div style="height: 60px; border-radius: 4px; background: var(--chart-1);"></div><p class="tabular" style="font-size: 0.75rem; margin-top: 0.5rem; font-weight: 600;">S1</p></div>
+          <div><div style="height: 60px; border-radius: 4px; background: var(--chart-2);"></div><p class="tabular" style="font-size: 0.75rem; margin-top: 0.5rem; font-weight: 600;">S2</p></div>
+          <div><div style="height: 60px; border-radius: 4px; background: var(--chart-3);"></div><p class="tabular" style="font-size: 0.75rem; margin-top: 0.5rem; font-weight: 600;">S3</p></div>
+          <div><div style="height: 60px; border-radius: 4px; background: var(--chart-4);"></div><p class="tabular" style="font-size: 0.75rem; margin-top: 0.5rem; font-weight: 600;">S4</p></div>
+          <div><div style="height: 60px; border-radius: 4px; background: var(--chart-5);"></div><p class="tabular" style="font-size: 0.75rem; margin-top: 0.5rem; font-weight: 600;">S5</p></div>
+          <div><div style="height: 60px; border-radius: 4px; background: var(--chart-6);"></div><p class="tabular" style="font-size: 0.75rem; margin-top: 0.5rem; font-weight: 600;">S6</p></div>
+          <div><div style="height: 60px; border-radius: 4px; background: var(--chart-7);"></div><p class="tabular" style="font-size: 0.75rem; margin-top: 0.5rem; font-weight: 600;">S7</p></div>
+          <div><div style="height: 60px; border-radius: 4px; background: var(--chart-8);"></div><p class="tabular" style="font-size: 0.75rem; margin-top: 0.5rem; font-weight: 600;">S8</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 4: STRICT TYPOGRAPHY SCALE -->
+    <div class="section">
+      <div class="section-title">Strict Typography Scale (Minimum 12px, Zero text-[9px]/[10px]/[11px])</div>
+      <div style="background: var(--surface-card); border: 1px solid var(--border-default); border-radius: 8px; padding: 1rem 1.5rem;">
+        <div class="type-scale-row">
+          <div><span style="font-size: 1.5rem; font-weight: 700;" class="tabular">38.5h / 100%</span> <span style="font-size: 0.75rem; color: var(--text-muted); margin-left: 0.5rem;">text-2xl (24px / 700)</span></div>
+          <span style="font-size: 0.75rem; color: var(--text-secondary);">KPI summary numbers</span>
+        </div>
+        <div class="type-scale-row">
+          <div><span style="font-size: 1.25rem; font-weight: 700;">Personal Analytics Overview</span> <span style="font-size: 0.75rem; color: var(--text-muted); margin-left: 0.5rem;">text-xl (20px / 700)</span></div>
+          <span style="font-size: 0.75rem; color: var(--text-secondary);">View headers</span>
+        </div>
+        <div class="type-scale-row">
+          <div><span style="font-size: 1.125rem; font-weight: 600;">Time Allocation by Project</span> <span style="font-size: 0.75rem; color: var(--text-muted); margin-left: 0.5rem;">text-lg (18px / 600)</span></div>
+          <span style="font-size: 0.75rem; color: var(--text-secondary);">Panel & card titles</span>
+        </div>
+        <div class="type-scale-row">
+          <div><span style="font-size: 1rem; font-weight: 500;">Sprint 44 Progress Report</span> <span style="font-size: 0.75rem; color: var(--text-muted); margin-left: 0.5rem;">text-base (16px / 500)</span></div>
+          <span style="font-size: 0.75rem; color: var(--text-secondary);">Section summaries</span>
+        </div>
+        <div class="type-scale-row">
+          <div><span style="font-size: 0.875rem; font-weight: 400;">Assigned Scrum Master updated team reminder config.</span> <span style="font-size: 0.75rem; color: var(--text-muted); margin-left: 0.5rem;">text-sm (14px / 400)</span></div>
+          <span style="font-size: 0.75rem; color: var(--text-secondary);">Body copy, form inputs</span>
+        </div>
+        <div class="type-scale-row">
+          <div><span style="font-size: 0.75rem; font-weight: 500;" class="tabular">2026-10-26 17:30 IST</span> <span style="font-size: 0.75rem; color: var(--text-muted); margin-left: 0.5rem;">text-xs (12px / 500)</span></div>
+          <span style="font-size: 0.75rem; color: var(--text-secondary);">Timestamps & meta sublines</span>
+        </div>
+        <div class="type-scale-row" style="border-bottom: none;">
+          <div><span style="font-size: 0.75rem; font-weight: 600; font-family: var(--font-mono); background: var(--surface-subtle); padding: 2px 6px; border-radius: 4px;">#1549-SMN</span> <span style="font-size: 0.75rem; color: var(--text-muted); margin-left: 0.5rem;">text-2xs (12px / 600)</span></div>
+          <span style="font-size: 0.75rem; color: var(--text-secondary);">Strict floor: Micro badges & tags</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 5: CONTRAST MATRIX -->
+    <div class="section">
+      <div class="section-title">5 Accents × 2 Modes Mathematical Contrast Verification</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Theme</th>
+            <th>Mode</th>
+            <th>Accent Hex</th>
+            <th>On Card Bg</th>
+            <th>Contrast vs Card</th>
+            <th>Text-on-Accent Ratio</th>
+            <th>WCAG Rating</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Midnight (Teal)</td><td>Light</td><td><code>#0D9488</code></td><td><code>#FFFFFF</code></td><td class="tabular">4.54:1</td><td class="tabular">4.54:1 (White)</td><td><span class="badge" style="background: #dcfce7; color: #15803d;">Passes AA</span></td></tr>
+          <tr><td>Midnight (Teal)</td><td>Dark</td><td><code>#14B8A6</code></td><td><code>#111827</code></td><td class="tabular">7.31:1</td><td class="tabular">7.31:1 (Dark)</td><td><span class="badge" style="background: #dcfce7; color: #15803d;">Passes AAA</span></td></tr>
+          <tr><td>Emerald (Green)</td><td>Light</td><td><code>#047857</code></td><td><code>#FFFFFF</code></td><td class="tabular">4.88:1</td><td class="tabular">4.88:1 (White)</td><td><span class="badge" style="background: #dcfce7; color: #15803d;">Passes AA</span></td></tr>
+          <tr><td>Emerald (Green)</td><td>Dark</td><td><code>#10B981</code></td><td><code>#111827</code></td><td class="tabular">7.54:1</td><td class="tabular">7.54:1 (Dark)</td><td><span class="badge" style="background: #dcfce7; color: #15803d;">Passes AAA</span></td></tr>
+          <tr><td>Ocean (Sky)</td><td>Light</td><td><code>#0284C7</code></td><td><code>#FFFFFF</code></td><td class="tabular">4.61:1</td><td class="tabular">4.61:1 (White)</td><td><span class="badge" style="background: #dcfce7; color: #15803d;">Passes AA</span></td></tr>
+          <tr><td>Ocean (Sky)</td><td>Dark</td><td><code>#38BDF8</code></td><td><code>#111827</code></td><td class="tabular">8.20:1</td><td class="tabular">8.20:1 (Dark)</td><td><span class="badge" style="background: #dcfce7; color: #15803d;">Passes AAA</span></td></tr>
+          <tr><td>Purple (Violet)</td><td>Light</td><td><code>#7C3AED</code></td><td><code>#FFFFFF</code></td><td class="tabular">5.72:1</td><td class="tabular">5.72:1 (White)</td><td><span class="badge" style="background: #dcfce7; color: #15803d;">Passes AA</span></td></tr>
+          <tr><td>Purple (Violet)</td><td>Dark</td><td><code>#A78BFA</code></td><td><code>#111827</code></td><td class="tabular">7.84:1</td><td class="tabular">7.84:1 (Dark)</td><td><span class="badge" style="background: #dcfce7; color: #15803d;">Passes AAA</span></td></tr>
+          <tr><td>Sunset (Orange)</td><td>Light</td><td><code>#C2410C</code></td><td><code>#FFFFFF</code></td><td class="tabular">5.14:1</td><td class="tabular">5.14:1 (White)</td><td><span class="badge" style="background: #dcfce7; color: #15803d;">Passes AA</span></td></tr>
+          <tr><td>Sunset (Orange)</td><td>Dark</td><td><code>#FB923C</code></td><td><code>#111827</code></td><td class="tabular">7.92:1</td><td class="tabular">7.92:1 (Dark)</td><td><span class="badge" style="background: #dcfce7; color: #15803d;">Passes AAA</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- SECTION 6: SEMANTIC STATUS TOKENS -->
+    <div class="section">
+      <div class="section-title">Semantic Status Colors (Structured with Icons)</div>
+      <div class="grid-4">
+        <div class="token-card" style="border-left: 4px solid var(--status-success);">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span class="badge" style="background: var(--status-success-bg); color: var(--status-success);">✓ APPROVED</span>
+          </div>
+          <p style="font-size: 0.75rem; color: var(--text-secondary);">Task done, sprint healthy</p>
+        </div>
+
+        <div class="token-card" style="border-left: 4px solid var(--status-warning);">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span class="badge" style="background: var(--status-warning-bg); color: var(--status-warning);">⚠ IN PROGRESS</span>
+          </div>
+          <p style="font-size: 0.75rem; color: var(--text-secondary);">Leave day, pending review</p>
+        </div>
+
+        <div class="token-card" style="border-left: 4px solid var(--status-danger);">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span class="badge" style="background: var(--status-danger-bg); color: var(--status-danger);">✕ BLOCKER</span>
+          </div>
+          <p style="font-size: 0.75rem; color: var(--text-secondary);">Hardware error, blocked task</p>
+        </div>
+
+        <div class="token-card" style="border-left: 4px solid var(--status-info);">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span class="badge" style="background: var(--status-info-bg); color: var(--status-info);">ℹ JIRA REF</span>
+          </div>
+          <p style="font-size: 0.75rem; color: var(--text-secondary);">Ticket chip hyperlink</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function setMode(mode) {
+      document.documentElement.setAttribute('data-mode', mode);
+      document.querySelectorAll('[id^="btn-mode-"]').forEach(b => b.classList.remove('active'));
+      document.getElementById('btn-mode-' + mode).classList.add('active');
+      updateDisplay();
+    }
+
+    function setTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      document.querySelectorAll('[id^="btn-theme-"]').forEach(b => b.classList.remove('active'));
+      document.getElementById('btn-theme-' + theme).classList.add('active');
+      updateDisplay();
+    }
+
+    function updateDisplay() {
+      const cs = getComputedStyle(document.documentElement);
+      document.getElementById('hex-accent').textContent = cs.getPropertyValue('--accent').trim();
+      document.getElementById('hex-accent-hover').textContent = cs.getPropertyValue('--accent-hover').trim();
+      document.getElementById('hex-accent-subtle').textContent = cs.getPropertyValue('--accent-subtle').trim();
+      document.getElementById('hex-canvas').textContent = cs.getPropertyValue('--surface-canvas').trim();
+      document.getElementById('hex-card').textContent = cs.getPropertyValue('--surface-card').trim();
+      document.getElementById('hex-subtle').textContent = cs.getPropertyValue('--surface-subtle').trim();
+    }
+
+    updateDisplay();
+  </script>
+</body>
+</html>

@@ -1,19 +1,20 @@
 {
-<<<<<<< HEAD
   "name": "streetman-backend",
-=======
-  "name": "scrum-automation",
->>>>>>> origin/main
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "ScrumMan API: daily status, system data and AI helpers backed by SQLite",
+  "main": "server.js",
+  "type": "commonjs",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-<<<<<<< HEAD
+  "engines": {
+    "node": ">=16"
+  },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
     "cors": "^2.8.6",
@@ -25,17 +26,5 @@
     "openai": "^6.38.0",
     "sqlite": "^5.1.1",
     "sqlite3": "^5.1.6"
-=======
-  "type": "commonjs",
-  "dependencies": {
-    "firebase": "^12.7.0",
-    "lucide-react": "^0.562.0"
-  },
-  "devDependencies": {
-    "@tailwindcss/postcss": "^4.1.18",
-    "autoprefixer": "^10.4.23",
-    "postcss": "^8.5.6",
-    "tailwindcss": "^4.1.18"
->>>>>>> origin/main
   }
 }
