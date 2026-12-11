@@ -20,15 +20,59 @@ const ENABLE_GEMINI = false; // Keep Gemini disabled as per original config
 const GROQ_MODEL =
   "llama-3.1-8b-instant"; // Using a fast and capable model from Groq
 
-const groq = new OpenAI({
-  apiKey: process.env.GROQ_API_KEY,
-  baseURL: "https://api.groq.com/openai/v1"
-});
+// Created on first use: the OpenAI client throws when the key is missing,
+// which would otherwise stop the whole server (and every non-AI endpoint) from starting.
+let groqClient;
+const groq = {
+  chat: {
+    completions: {
+      create: (params) => {
+        if (!process.env.GROQ_API_KEY) throw new Error('GROQ_API_KEY is not set');
+        groqClient ??= new OpenAI({
+          apiKey: process.env.GROQ_API_KEY,
+          baseURL: "https://api.groq.com/openai/v1"
+        });
+        return groqClient.chat.completions.create(params);
+      }
+    }
+  }
+};
 
 const { GoogleGenerativeAI } =
   require('@google/generative-ai');
 
 const { open } = require('sqlite');
+
+// Shared AI call: Gemini first when enabled, Groq otherwise or on failure.
+// `json` asks both providers for a JSON object response.
+async function generateText({ system, user, temperature = 0.5, maxTokens, json = false, label = 'AI' }) {
+  if (ENABLE_GEMINI && process.env.GEMINI_API_KEY) {
+    try {
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+      const model = genAI.getGenerativeModel({
+        model: "gemini-2.0-flash",
+        ...(json ? { generationConfig: { responseMimeType: "application/json" } } : {})
+      });
+      const result = await model.generateContent(system ? [system, user] : user);
+      return result.response.text();
+    } catch (geminiError) {
+      console.log(`Gemini failed for ${label}, falling back to Groq.`, geminiError.message);
+    }
+  }
+  const completion = await groq.chat.completions.create({
+    model: GROQ_MODEL,
+    messages: [
+      ...(system ? [{ role: 'system', content: system }] : []),
+      { role: 'user', content: user }
+    ],
+    temperature,
+    ...(maxTokens ? { max_tokens: maxTokens } : {}),
+    ...(json ? { response_format: { type: 'json_object' } } : {})
+  });
+  return completion.choices[0].message.content;
+}
+
+const stripCodeFences = (text) => text.replace(/```(html|json)?/gi, '').trim();
 
 const app = express();
 app.use(cors()); // Allows your React app to talk to this server
@@ -42,11 +86,50 @@ app.use(express.urlencoded({
 }));
 
 const path = require('path');
-const dbFile = path.join(__dirname, "scrum_data.db");
+const dbFile = process.env.DB_FILE || path.join(__dirname, "scrum_data.db");
+const PORT = Number(process.env.PORT) || 3001;
+
+// Keys the old frontend used to nest a second full copy of system data under.
+// Stripped on read and write so the stored state holds one copy only.
+const LEGACY_NESTED_KEYS = ['scrum_system_data_backup', 'scrum_newhire_system_data_backup', 'streetman_system_data'];
+const MAX_AUDIT_LOGS = Number(process.env.MAX_AUDIT_LOGS) || 5000;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 console.log(dbFile);
 
 let db;
+
+// All writes to system_config go through this queue, so two requests that each
+// read-modify-write the global state cannot interleave and drop each other's change.
+let systemWriteQueue = Promise.resolve();
+const withSystemLock = (fn) => {
+  const run = systemWriteQueue.then(fn, fn);
+  systemWriteQueue = run.catch(() => {});
+  return run;
+};
+
+const stripLegacyKeys = (state) => {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return {};
+  const nested = LEGACY_NESTED_KEYS.map(k => state[k]).find(v => v && typeof v === 'object');
+  const merged = nested ? { ...nested, ...state } : { ...state };
+  LEGACY_NESTED_KEYS.forEach(k => delete merged[k]);
+  return merged;
+};
+
+const readSystemState = async () => {
+  const row = await db.get("SELECT value FROM system_config WHERE key = 'global_state'");
+  if (!row) return {};
+  try {
+    return stripLegacyKeys(JSON.parse(row.value));
+  } catch {
+    return {};
+  }
+};
+
+const writeSystemState = (state) => db.run(
+  "INSERT OR REPLACE INTO system_config (key, value) VALUES ('global_state', ?)",
+  [JSON.stringify(state)]
+);
 
 // --- INITIALIZE SQLITE DATABASE ---
 async function setupDatabase() {
@@ -73,6 +156,17 @@ async function setupDatabase() {
     );
   `);
 
+  // Migration: nextDayPlan was sent by the client but had no column, so it was dropped.
+  const columns = await db.all("PRAGMA table_info(daily_status)");
+  if (!columns.some(c => c.name === 'nextDayPlan')) {
+    await db.exec("ALTER TABLE daily_status ADD COLUMN nextDayPlan TEXT");
+  }
+
+  await db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_daily_status_date ON daily_status(date);
+    CREATE INDEX IF NOT EXISTS idx_daily_status_user_date ON daily_status(userId, date);
+  `);
+
   // Table for global system data (Scrum Master, Logs, Users)
   await db.exec(`
     CREATE TABLE IF NOT EXISTS system_config (
@@ -84,33 +178,42 @@ async function setupDatabase() {
   console.log("? SQLite Database initialized.");
 }
 
-setupDatabase();
+// --- HEALTH ---
+
+app.get('/api/health', async (req, res) => {
+  try {
+    await db.get('SELECT 1');
+    res.json({ ok: true, time: new Date().toISOString() });
+  } catch (err) {
+    res.status(503).json({ ok: false, error: err.message });
+  }
+});
 
 // --- SYSTEM DATA ENDPOINTS ---
 
 // GET: Fetch global system settings (SM, Audit Logs, Users)
 app.get('/api/system-data', async (req, res) => {
   try {
-    const row = await db.get('SELECT value FROM system_config WHERE key = "global_state"');
-    if (row) {
-      res.json(JSON.parse(row.value));
-    } else {
-      res.json({}); // Return empty if no data exists yet
-    }
+    res.json(await readSystemState());
   } catch (err) {
     console.error("System Data Get Error:", err);
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST: Save global system settings (Fixed the 404 error)
+// POST: Merge the given top-level keys into the global settings. Keys the body
+// leaves out are kept, so a client that only changed `teams` cannot overwrite
+// `users` or `auditLogs` with its own stale copy.
 app.post('/api/system-data', async (req, res) => {
+  const patch = stripLegacyKeys(req.body);
+  if (Object.keys(patch).length === 0) {
+    return res.status(400).json({ error: 'Body must be a non-empty object' });
+  }
   try {
-    const data = JSON.stringify(req.body);
-    await db.run(
-      'INSERT OR REPLACE INTO system_config (key, value) VALUES ("global_state", ?)',
-      [data]
-    );
+    await withSystemLock(async () => {
+      const current = await readSystemState();
+      await writeSystemState({ ...current, ...patch });
+    });
     res.json({ success: true });
   } catch (err) {
     console.error("System Data Post Error:", err);
@@ -118,19 +221,69 @@ app.post('/api/system-data', async (req, res) => {
   }
 });
 
+// POST: Append audit entries without replacing the log. Newest first, capped.
+app.post('/api/audit-logs', async (req, res) => {
+  const entries = (Array.isArray(req.body) ? req.body : [req.body])
+    .filter(e => e && typeof e === 'object' && e.id && e.action);
+  if (entries.length === 0) {
+    return res.status(400).json({ error: 'Expected an audit entry with id and action' });
+  }
+  try {
+    const auditLogs = await withSystemLock(async () => {
+      const current = await readSystemState();
+      const existing = Array.isArray(current.auditLogs) ? current.auditLogs : [];
+      const seen = new Set(existing.map(e => e.id));
+      const fresh = entries.filter(e => !seen.has(e.id));
+      const next = [...fresh, ...existing].slice(0, MAX_AUDIT_LOGS);
+      await writeSystemState({ ...current, auditLogs: next });
+      return next;
+    });
+    res.json({ success: true, count: auditLogs.length });
+  } catch (err) {
+    console.error("Audit Log Post Error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // --- DAILY STATUS ENDPOINTS ---
 
-app.get('/api/daily-status', async (req, res) => {
+const parseJsonArray = (value) => {
   try {
-    const rows = await db.all('SELECT * FROM daily_status ORDER BY date DESC, updatedAt DESC');
-    const formattedRows = rows.map(row => ({
-      ...row,
-      yesterdayWork: JSON.parse(row.yesterdayWork || '[]'),
-      todayPlan: JSON.parse(row.todayPlan || '[]'),
-      todayActuals: JSON.parse(row.todayActuals || '[]'),
-      approved: row.approved === 1
-    }));
-    
+    const parsed = JSON.parse(value || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+// GET: all statuses, newest first. Optional ?from=YYYY-MM-DD&to=YYYY-MM-DD.
+app.get('/api/daily-status', async (req, res) => {
+  const { from, to } = req.query;
+  if ((from && !DATE_RE.test(from)) || (to && !DATE_RE.test(to))) {
+    return res.status(400).json({ error: 'from/to must be YYYY-MM-DD' });
+  }
+  try {
+    const where = [];
+    const params = [];
+    if (from) { where.push('date >= ?'); params.push(from); }
+    if (to) { where.push('date <= ?'); params.push(to); }
+    const rows = await db.all(
+      `SELECT * FROM daily_status ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY date DESC, updatedAt DESC, id`,
+      params
+    );
+    const formattedRows = rows.map(row => {
+      const formatted = {
+        ...row,
+        yesterdayWork: parseJsonArray(row.yesterdayWork),
+        todayPlan: parseJsonArray(row.todayPlan),
+        todayActuals: parseJsonArray(row.todayActuals),
+        approved: row.approved === 1
+      };
+      if (row.nextDayPlan == null) delete formatted.nextDayPlan;
+      else formatted.nextDayPlan = parseJsonArray(row.nextDayPlan);
+      return formatted;
+    });
+
     res.json(formattedRows);
   } catch (err) {
     console.error(err);
@@ -138,21 +291,48 @@ app.get('/api/daily-status', async (req, res) => {
   }
 });
 
-// POST: Add or Update status
+const validateStatus = (body) => {
+  if (!body || typeof body !== 'object') return 'Body must be an object';
+  for (const field of ['id', 'userId', 'userName', 'date']) {
+    if (body[field] == null || String(body[field]).trim() === '') return `${field} is required`;
+  }
+  if (!DATE_RE.test(body.date)) return 'date must be YYYY-MM-DD';
+  for (const field of ['yesterdayWork', 'todayPlan', 'todayActuals', 'nextDayPlan']) {
+    if (body[field] != null && !Array.isArray(body[field])) return `${field} must be an array`;
+  }
+  return null;
+};
+
+// POST: Add or update a status. An update keeps the row's original createdAt.
 app.post('/api/daily-status', async (req, res) => {
-  const { id, userId, userName, team, date, status, yesterdayWork, todayPlan, todayActuals, approved } = req.body;
-  
+  const validationError = validateStatus(req.body);
+  if (validationError) return res.status(400).json({ error: validationError });
+
+  const { id, userId, userName, team, date, status, yesterdayWork, todayPlan, todayActuals, nextDayPlan, approved } = req.body;
+
   try {
-    // We use INSERT OR REPLACE so it handles both new entries and updates seamlessly
     await db.run(`
-      INSERT OR REPLACE INTO daily_status 
-      (id, userId, userName, team, date, status, yesterdayWork, todayPlan, todayActuals, approved, updatedAt) 
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`, 
+      INSERT INTO daily_status
+      (id, userId, userName, team, date, status, yesterdayWork, todayPlan, todayActuals, nextDayPlan, approved, updatedAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(id) DO UPDATE SET
+        userId = excluded.userId,
+        userName = excluded.userName,
+        team = excluded.team,
+        date = excluded.date,
+        status = excluded.status,
+        yesterdayWork = excluded.yesterdayWork,
+        todayPlan = excluded.todayPlan,
+        todayActuals = excluded.todayActuals,
+        nextDayPlan = excluded.nextDayPlan,
+        approved = excluded.approved,
+        updatedAt = CURRENT_TIMESTAMP`,
       [
-        id, userId, userName, team, date, status || null, 
-        JSON.stringify(yesterdayWork || []), 
-        JSON.stringify(todayPlan || []), 
+        String(id), String(userId), userName, team || null, date, status || null,
+        JSON.stringify(yesterdayWork || []),
+        JSON.stringify(todayPlan || []),
         JSON.stringify(todayActuals || []),
+        Array.isArray(nextDayPlan) ? JSON.stringify(nextDayPlan) : null,
         approved ? 1 : 0
       ]
     );
@@ -194,11 +374,9 @@ app.post('/api/send-email', async (req, res) => {
       auth: {
         user: userEmail,
         pass: appPassword
-      },
-
-      tls: {
-        rejectUnauthorized: false
       }
+      // TLS certificates are verified (the default). Turning that off would let
+      // anyone on the network path read the mailbox password during STARTTLS.
     });
 
     let finalHtml = html;
@@ -253,70 +431,12 @@ ${JSON.stringify(optimizedData, null, 2)}
 `;
 
       try {
-
-        if (!ENABLE_GEMINI) {
-          throw new Error("Gemini disabled");
-        }
-
-        console.log("Trying Gemini...");
-
-        const genAI = new GoogleGenerativeAI(
-          process.env.GEMINI_API_KEY
+        finalHtml = stripCodeFences(
+          await generateText({ user: prompt, temperature: 0.5, maxTokens: 3000, label: 'email' })
         );
-
-        const model = genAI.getGenerativeModel({
-          model: "gemini-2.0-flash"
-        });
-
-        const result =
-          await model.generateContent(prompt);
-
-        finalHtml =
-          result.response.text()
-            .replace(/```html/gi, '')
-            .replace(/```/g, '')
-            .trim();
-
-        console.log("Gemini success.");
-
-      } catch (geminiError) {
-
-        console.log("Using Groq AI...");
-        console.log(geminiError.message);
-
-        try {
-
-          const completion =
-            await groq.chat.completions.create({
-
-              model: GROQ_MODEL,
-
-              messages: [
-                {
-                  role: "user",
-                  content: prompt
-                }
-              ],
-
-              temperature: 0.5,
-              max_tokens: 3000
-            });
-
-          finalHtml =
-            completion.choices[0].message.content
-              .replace(/```html/gi, '')
-              .replace(/```/g, '')
-              .trim();
-
-          console.log("Groq success.");
-
-        } catch (groqError) {
-
-          console.log("Groq failed.");
-          console.log(groqError.message);
-
-          finalHtml = html;
-        }
+      } catch (aiError) {
+        console.log("AI email formatting failed, sending the original HTML.", aiError.message);
+        finalHtml = html;
       }
     }
 
@@ -365,29 +485,9 @@ ${JSON.stringify(todayPlan, null, 2)}
 
 Extract the incomplete tasks. Return only JSON.`;
 
-    let aiText = "";
-
-    try {
-      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-      // Enforce application/json mime type for reliable parsing from Gemini
-      const model = genAI.getGenerativeModel({ 
-        model: "gemini-2.0-flash",
-        generationConfig: { responseMimeType: "application/json" }
-      });
-      const result = await model.generateContent(prompt);
-      aiText = result.response.text();
-    } catch (geminiError) {
-      console.log("Gemini failed for carryover, falling back to Groq.", geminiError.message);
-      const completion = await groq.chat.completions.create({
-        model: "llama-3.1-8b-instant",
-        messages: [{ role: "user", content: prompt }],
-        response_format: { type: 'json_object' }, // Groq native JSON enforcement
-        temperature: 0.1
-      });
-      aiText = completion.choices[0].message.content;
-    }
-
-    aiText = aiText.replace(/```json/gi, '').replace(/```/g, '').trim();
+    const aiText = stripCodeFences(
+      await generateText({ user: prompt, temperature: 0.1, json: true, label: 'carryover' })
+    );
     const parsedData = JSON.parse(aiText);
     
     res.json(parsedData);
@@ -419,26 +519,7 @@ ${JSON.stringify(weekData, null, 2)}
 
 Please provide your insights.`;
     
-    let insights = "";
-
-    try {
-      if (!ENABLE_GEMINI) throw new Error("Gemini disabled");
-      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-      const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
-      const result = await model.generateContent([systemPrompt, userPrompt]);
-      insights = result.response.text();
-    } catch (geminiError) {
-      console.log("Gemini failed for insights, falling back to Groq.", geminiError.message);
-      const completion = await groq.chat.completions.create({
-        model: GROQ_MODEL,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt }
-        ],
-        temperature: 0.5
-      });
-      insights = completion.choices[0].message.content;
-    }
+    const insights = await generateText({ system: systemPrompt, user: userPrompt, temperature: 0.5, label: 'insights' });
 
     res.json({ insights: insights.trim() });
   } catch (error) {
@@ -470,22 +551,7 @@ Blocker: "${blockerReason}"
 
 Provide your suggestions as an HTML list.`;
 
-        let suggestions = "";
-        try {
-            if (!ENABLE_GEMINI) throw new Error("Gemini disabled");
-            const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-            const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
-            const result = await model.generateContent([systemPrompt, userPrompt]);
-            suggestions = result.response.text();
-        } catch (geminiError) {
-            console.log("Gemini failed for blocker-help, falling back to Groq.", geminiError.message);
-            const completion = await groq.chat.completions.create({
-                model: GROQ_MODEL,
-                messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
-                temperature: 0.6,
-            });
-            suggestions = completion.choices[0].message.content;
-        }
+        const suggestions = await generateText({ system: systemPrompt, user: userPrompt, temperature: 0.6, label: 'blocker-help' });
 
         res.json({ suggestions: suggestions.trim() });
     } catch (error) {
@@ -510,22 +576,7 @@ You MUST use Teams-compatible markdown.
 Data:
 ${JSON.stringify(data, null, 2)}`;
 
-        let formattedText = "";
-        try {
-            if (!ENABLE_GEMINI) throw new Error("Gemini disabled");
-            const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-            const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
-            const result = await model.generateContent([systemPrompt, userPrompt]);
-            formattedText = result.response.text();
-        } catch (geminiError) {
-            console.log("Gemini failed for teams post, falling back to Groq.", geminiError.message);
-            const completion = await groq.chat.completions.create({
-                model: GROQ_MODEL,
-                messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
-                temperature: 0.5,
-            });
-            formattedText = completion.choices[0].message.content;
-        }
+        const formattedText = await generateText({ system: systemPrompt, user: userPrompt, temperature: 0.5, label: 'teams post' });
 
         res.json({ formattedText: formattedText.trim() });
     } catch (error) {
@@ -554,22 +605,7 @@ Hours by Project: ${JSON.stringify(hoursByProject, null, 2)}
 
 Please provide your monthly analysis.`;
 
-        let insights = "";
-        try {
-            if (!ENABLE_GEMINI) throw new Error("Gemini disabled");
-            const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-            const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
-            const result = await model.generateContent([systemPrompt, userPrompt]);
-            insights = result.response.text();
-        } catch (geminiError) {
-            console.log("Gemini failed for monthly insights, falling back to Groq.", geminiError.message);
-            const completion = await groq.chat.completions.create({
-                model: GROQ_MODEL,
-                messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
-                temperature: 0.6,
-            });
-            insights = completion.choices[0].message.content;
-        }
+        const insights = await generateText({ system: systemPrompt, user: userPrompt, temperature: 0.6, label: 'monthly insights' });
 
         res.json({ insights: insights.trim() });
     } catch (error) {
@@ -584,22 +620,7 @@ app.post('/api/ai/analyze-logs', async (req, res) => {
         const systemPrompt = `You are a security and productivity analyst. Analyze these audit logs. Summarize key activities and identify anomalies like multiple failed logins, unusual activity times, or rapid changes by admins. Be concise and use markdown.`;
         const userPrompt = `Logs: ${JSON.stringify(logs, null, 2)}`;
 
-        let analysis = "";
-        try {
-            if (!ENABLE_GEMINI) throw new Error("Gemini disabled");
-            const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-            const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
-            const result = await model.generateContent([systemPrompt, userPrompt]);
-            analysis = result.response.text();
-        } catch (geminiError) {
-            console.log("Gemini failed for log analysis, falling back to Groq.", geminiError.message);
-            const completion = await groq.chat.completions.create({
-                model: GROQ_MODEL,
-                messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
-                temperature: 0.3
-            });
-            analysis = completion.choices[0].message.content;
-        }
+        const analysis = await generateText({ system: systemPrompt, user: userPrompt, temperature: 0.3, label: 'log analysis' });
 
         res.json({ analysis: analysis.trim() });
     } catch (error) {
@@ -608,5 +629,24 @@ app.post('/api/ai/analyze-logs', async (req, res) => {
     }
 });
 
-app.listen(3001, () => console.log('? Backend running on http://localhost:3001'));
+// Start listening only once the database is ready, so early requests never hit
+// an undefined `db`. Exported for tests, which start their own instance.
+const start = async (port = PORT) => {
+  await setupDatabase();
+  return new Promise((resolve) => {
+    const server = app.listen(port, () => {
+      console.log(`? Backend running on http://localhost:${server.address().port}`);
+      resolve(server);
+    });
+  });
+};
+
+if (require.main === module) {
+  start().catch((err) => {
+    console.error('Failed to start backend:', err);
+    process.exit(1);
+  });
+}
+
+module.exports = { app, start, stripLegacyKeys };
 
