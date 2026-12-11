@@ -31,6 +31,7 @@ import {
 import { saveDailyStatus } from '../lib/api';
 import AutoResizeTextarea from '../components/AutoResizeTextarea';
 import TimeInput from '../components/TimeInput';
+import { Skeleton } from '../components/ui';
 
 export default function InputView({ currentUserProfile, existingData, customProjects, setCustomProjects, setStatusData, recordAudit, showConfirm, showNotification }) {
   const [inputDate, setInputDate] = useState(getTodayString());
@@ -75,6 +76,8 @@ export default function InputView({ currentUserProfile, existingData, customProj
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState(null);
   const [draftRestored, setDraftRestored] = useState(false);
+  // When the form was last auto-saved as a local draft, for the save bar.
+  const [draftSavedAt, setDraftSavedAt] = useState(null);
   const [reloadTick, setReloadTick] = useState(0);
 
   const shiftInputDate = (deltaDays) => {
@@ -242,6 +245,19 @@ export default function InputView({ currentUserProfile, existingData, customProj
     setLoading(false);
   }, [existingEntry, previousEntry, currentUserProfile.id, inputDate, isDirty, allProjectOptions, reloadTick]);
 
+  // Warn before closing or reloading the tab with unsaved edits. Drafts are only
+  // auto-saved for new entries, so edits to an existing entry (e.g. evening
+  // actuals) would otherwise be lost without notice.
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
+
   // --- DRAFT AUTO-SAVE ---
   // While the user is actively editing an unsubmitted entry, quietly persist the form
   // to localStorage every couple of seconds so a refresh/crash doesn't lose their typing.
@@ -250,6 +266,7 @@ export default function InputView({ currentUserProfile, existingData, customProj
     const timer = setTimeout(() => {
       try {
         localStorage.setItem(getDraftKey(currentUserProfile.id, inputDate), JSON.stringify(formData));
+        setDraftSavedAt(new Date());
       } catch { /* storage unavailable — silently skip */ }
     }, 1500);
     return () => clearTimeout(timer);
@@ -427,7 +444,16 @@ export default function InputView({ currentUserProfile, existingData, customProj
     return () => window.removeEventListener('scrumman:save', onShortcutSave);
   });
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto w-full space-y-4" aria-busy="true" aria-label="Loading your status">
+        <Skeleton className="h-24 rounded-2xl" />
+        <Skeleton className="h-14 rounded-xl" />
+        <Skeleton className="h-72 rounded-2xl" />
+        <Skeleton className="h-48 rounded-2xl" />
+      </div>
+    );
+  }
 
   if (isOnLeave) {
     return (
@@ -928,7 +954,16 @@ export default function InputView({ currentUserProfile, existingData, customProj
             </div>
           )}
 
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-4">
+          {/* Sticky save bar: stays visible while scrolling long task lists. */}
+          <div className="sticky bottom-0 z-sticky -mx-6 -mb-6 px-6 py-3 border-t border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 backdrop-blur flex items-center justify-end gap-4 rounded-b-2xl">
+            <span className="mr-auto text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2" aria-live="polite">
+              {isDirty
+                ? (draftSavedAt && !isUpdateMode
+                  ? <>Draft saved on this device · {draftSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</>
+                  : <>Unsaved changes</>)
+                : <>All changes saved</>}
+              <kbd className="hidden sm:inline font-mono text-[10px] bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded px-1.5 py-0.5">Ctrl+Enter</kbd>
+            </span>
             <button
               type="submit"
               disabled={submitting || (!isDayStartOpen && !effectiveIsDayEndOpen)}

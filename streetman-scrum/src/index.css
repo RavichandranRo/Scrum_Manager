@@ -284,3 +284,13 @@ body {
   background-color: var(--surface-canvas);
   color: var(--text-primary);
 }
+
+/* Brief highlight on a dashboard row after it is approved/unapproved. */
+@keyframes sm-flash {
+  0% { background-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+  to { background-color: transparent; }
+}
+.animate-flash { animation: sm-flash 0.9s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-flash { animation: none; }
+}

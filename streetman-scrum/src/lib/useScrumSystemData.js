@@ -1,12 +1,17 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { USERS_DATA, MEMBER_TEAMS } from './constants';
-import { fetchSystemData, saveSystemData } from './api';
+import { fetchSystemData, saveSystemData, appendAuditLogs, checkServerFeatures } from './api';
 import {
   normalizeSystemData,
   getSystemDataBackup,
   saveSystemDataBackup,
   mergeSystemData
 } from './storage';
+
+const POLL_MS = 10000;
+// After a local write, skip applying polled data for this long so a poll that
+// was already in flight cannot briefly revert what the user just changed.
+const WRITE_SETTLE_MS = 3000;
 
 export function useScrumSystemData(options = {}) {
   const { user } = options;
@@ -18,185 +23,176 @@ export function useScrumSystemData(options = {}) {
     customProjects: [],
     teams: MEMBER_TEAMS,
     teamsReminderConfig: { recipients: '' },
-    reminderTriggers: {}
-}), [USERS_DATA]);
+    reminderTriggers: {},
+    // Resolution state for blockers, keyed by blockerKey(): { status, owner, resolvedBy, resolvedAt }.
+    blockerTracker: {}
+  }), []);
   const systemDataRef = useRef(defaultSystemData);
-  const mergeCurrentSystemData = (incoming) => mergeSystemData(incoming, systemDataRef.current, defaultSystemData);
+  const lastWriteAtRef = useRef(0);
+  // null = not checked yet, true = server merges partial writes, false = legacy server.
+  const serverMergesRef = useRef(null);
 
-  // SERVER SYNC HELPER - Gracefully falls back if backend endpoint doesn't exist
-  const syncSystemData = async (payload) => {
-    const mergedPayload = mergeCurrentSystemData(payload);
+  const serverMerges = useCallback(async () => {
+    if (serverMergesRef.current === null) {
+      // Unreachable (null) is not cached, so the next write asks again.
+      serverMergesRef.current = await checkServerFeatures();
+    }
+    return serverMergesRef.current === true;
+  }, []);
+
+  // SERVER SYNC HELPER: keeps a local backup, then sends only the changed keys
+  // to a merging server, or the full state to a legacy server that replaces it.
+  const syncSystemData = useCallback(async (payload) => {
+    const mergedPayload = mergeSystemData(payload, systemDataRef.current, defaultSystemData);
     systemDataRef.current = mergedPayload;
+    lastWriteAtRef.current = Date.now();
     saveSystemDataBackup(mergedPayload);
     try {
-      await saveSystemData(mergedPayload);
-    } catch (e) {
-      // Backend route /api/system-data not configured yet
+      await saveSystemData((await serverMerges()) ? payload : mergedPayload);
+    } catch {
+      // Offline: the local backup above is restored on next load.
     }
-  };
+  }, [defaultSystemData, serverMerges]);
 
-  // WRAPPED STATE SETTERS (Automatically pushes to backend DB)
-  const [appConfigState, setAppConfigState] = useState(defaultSystemData.appConfig);
-
-  const setAppConfig = (value) => {
-    setAppConfigState(prev => {
-      const newConfig = typeof value === 'function' ? value(prev) : value;
-      setTimeout(() => syncSystemData({ appConfig: newConfig }), 0);
-      return newConfig;
+  const makeSyncedSetter = (setState, key) => (value) => {
+    setState(prev => {
+      const next = typeof value === 'function' ? value(prev) : value;
+      setTimeout(() => syncSystemData({ [key]: next }), 0);
+      return next;
     });
   };
+
+  const [appConfigState, setAppConfigState] = useState(defaultSystemData.appConfig);
+  const setAppConfig = makeSyncedSetter(setAppConfigState, 'appConfig');
 
   const [auditLogsState, setAuditLogsState] = useState(defaultSystemData.auditLogs);
+  const setAuditLogs = makeSyncedSetter(setAuditLogsState, 'auditLogs');
 
-  const setAuditLogs = (value) => {
-    setAuditLogsState(prev => {
-      const newLogs = typeof value === 'function' ? value(prev) : value;
-      setTimeout(() => syncSystemData({ auditLogs: newLogs }), 0);
-      return newLogs;
-    });
-  };
+  // Adds one audit entry. On a merging server it is appended server-side, so two
+  // people logging actions at the same time no longer overwrite each other's entries.
+  const appendAuditLog = useCallback(async (entry) => {
+    setAuditLogsState(prev => [entry, ...prev]);
+    const nextLogs = [entry, ...(systemDataRef.current.auditLogs || [])];
+    if (!(await serverMerges())) {
+      syncSystemData({ auditLogs: nextLogs });
+      return;
+    }
+    systemDataRef.current = { ...systemDataRef.current, auditLogs: nextLogs };
+    lastWriteAtRef.current = Date.now();
+    saveSystemDataBackup(systemDataRef.current);
+    try {
+      await appendAuditLogs([entry]);
+    } catch {
+      // Offline: kept in the local backup.
+    }
+  }, [serverMerges, syncSystemData]);
 
   const [usersState, setUsersState] = useState(defaultSystemData.users);
-
-  const setUsers = (value) => {
-    setUsersState(prev => {
-      const newUsers = typeof value === 'function' ? value(prev) : value;
-      setTimeout(() => syncSystemData({ users: newUsers }), 0);
-      return newUsers;
-    });
-  };
+  const setUsers = makeSyncedSetter(setUsersState, 'users');
 
   const [customProjects, setCustomProjectsState] = useState(defaultSystemData.customProjects);
-  const setCustomProjects = (value) => {
-    setCustomProjectsState(prev => {
-      const newProjects = typeof value === 'function' ? value(prev) : value;
-      setTimeout(() => syncSystemData({ customProjects: newProjects }), 0);
-      return newProjects;
-    });
-  };
+  const setCustomProjects = makeSyncedSetter(setCustomProjectsState, 'customProjects');
 
   const [teamsState, setTeamsStateInternal] = useState(defaultSystemData.teams);
-  const setTeams = (value) => {
-    setTeamsStateInternal(prev => {
-      const newTeams = typeof value === 'function' ? value(prev) : value;
-      setTimeout(() => syncSystemData({ teams: newTeams }), 0);
-      return newTeams;
-    });
-  };
+  const setTeams = makeSyncedSetter(setTeamsStateInternal, 'teams');
 
   const [teamsReminderConfig, setTeamsReminderConfigState] = useState(defaultSystemData.teamsReminderConfig);
-  const setTeamsReminderConfig = (value) => {
-    setTeamsReminderConfigState(prev => {
-      const newConfig = typeof value === 'function' ? value(prev) : value;
-      setTimeout(() => syncSystemData({ teamsReminderConfig: newConfig }), 0);
-      return newConfig;
-    });
-  };
+  const setTeamsReminderConfig = makeSyncedSetter(setTeamsReminderConfigState, 'teamsReminderConfig');
 
   const [reminderTriggers, setReminderTriggersState] = useState(defaultSystemData.reminderTriggers);
   const markReminderTriggered = (key) => {
     setReminderTriggersState((prev) => {
       if (prev[key]) return prev;
       const next = { ...prev, [key]: '1' };
-      syncSystemData({ reminderTriggers: next });
+      setTimeout(() => syncSystemData({ reminderTriggers: next }), 0);
       return next;
     });
   };
 
+  const [blockerTracker, setBlockerTrackerState] = useState(defaultSystemData.blockerTracker);
+  const setBlockerTracker = makeSyncedSetter(setBlockerTrackerState, 'blockerTracker');
+
+  const applySystemData = useCallback((normalized) => {
+    const merged = {
+      ...defaultSystemData,
+      ...(normalized || {}),
+      appConfig: {
+        ...defaultSystemData.appConfig,
+        ...(normalized?.appConfig || {})
+      }
+    };
+    systemDataRef.current = mergeSystemData(merged, systemDataRef.current, defaultSystemData);
+
+    setAppConfigState(prev => JSON.stringify(prev) === JSON.stringify(merged.appConfig) ? prev : merged.appConfig);
+    if (Array.isArray(merged.auditLogs)) setAuditLogsState(merged.auditLogs);
+    if (Array.isArray(merged.users) && merged.users.length > 0) setUsersState(merged.users);
+    if (Array.isArray(merged.customProjects)) setCustomProjectsState(merged.customProjects);
+    if (Array.isArray(merged.teams) && merged.teams.length > 0) setTeamsStateInternal(merged.teams);
+    if (merged.teamsReminderConfig) setTeamsReminderConfigState(merged.teamsReminderConfig);
+    if (merged.reminderTriggers && typeof merged.reminderTriggers === 'object') setReminderTriggersState(merged.reminderTriggers);
+    if (merged.blockerTracker && typeof merged.blockerTracker === 'object') setBlockerTrackerState(merged.blockerTracker);
+  }, [defaultSystemData]);
+
   useEffect(() => {
     if (!user) return;
+    let cancelled = false;
 
-      const loadSystemData = async () => {
-        try { // Attempt to fetch from the server
-          const res = await fetchSystemData();
-          let normalized = null;
-          if (res.ok) {
-            const rawData = await res.json();
-            normalized = normalizeSystemData(rawData);
-          }
-  
-          if (!normalized || Object.keys(normalized).length === 0) { // If server data is empty, try local backup
-            const localBackup = getSystemDataBackup();
-            if (localBackup) normalized = localBackup;
-          } else {
-            // Prevent server restart from wiping out SM assignment
-            const localBackup = getSystemDataBackup();
-            if (localBackup) {
-              const serverSmId = normalized.appConfig?.currentScrumMasterId;
-              const defaultSmId = defaultSystemData.appConfig.currentScrumMasterId;
-              const localSmId = localBackup?.appConfig?.currentScrumMasterId;
-  
-              if ((!serverSmId || serverSmId === defaultSmId) && localSmId && localSmId !== defaultSmId) {
-                if (!normalized.appConfig) normalized.appConfig = {};
-                normalized.appConfig.currentScrumMasterId = localSmId;
-              }
-              // Also recover custom projects if server lost them
-              if ((!normalized.customProjects || normalized.customProjects.length === 0) && localBackup.customProjects?.length > 0) {
-                normalized.customProjects = localBackup.customProjects;
-              }
-            }
-          }
-  
-          const merged = {
-            ...defaultSystemData,
-            ...(normalized || {}),
-            appConfig: {
-              ...defaultSystemData.appConfig,
-              ...(normalized?.appConfig || {})
-            }
-          };
-  
-          systemDataRef.current = mergeCurrentSystemData(merged);
-  
-          if (merged.appConfig?.currentScrumMasterId) {
-            setAppConfigState(prev => prev.currentScrumMasterId === merged.appConfig.currentScrumMasterId ? prev : { ...prev, ...merged.appConfig });
-          }
-  
-          if (Array.isArray(merged.auditLogs)) setAuditLogsState(merged.auditLogs);
-          if (Array.isArray(merged.users) && merged.users.length > 0) setUsersState(merged.users);
-          if (Array.isArray(merged.customProjects)) setCustomProjectsState(merged.customProjects);
-          if (Array.isArray(merged.teams) && merged.teams.length > 0) setTeamsStateInternal(merged.teams);
-          if (merged.teamsReminderConfig) setTeamsReminderConfigState(merged.teamsReminderConfig);
-          if (merged.reminderTriggers && typeof merged.reminderTriggers === 'object') setReminderTriggersState(merged.reminderTriggers);
-        } catch (err) {
-          console.warn("Could not fetch /api/system-data", err); // Log warning if server fetch fails
+    // Fetches server state. On first load an empty or reset server is patched
+    // from the local backup; later polls just apply what the server has.
+    const loadSystemData = async ({ initial }) => {
+      const startedAt = Date.now();
+      try {
+        const res = await fetchSystemData();
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        let normalized = normalizeSystemData(await res.json());
+
+        if (initial) {
           const localBackup = getSystemDataBackup();
-          if (localBackup) {
-            const normalized = localBackup;
-            const merged = {
-              ...defaultSystemData,
-              ...normalized,
-              appConfig: {
-                ...defaultSystemData.appConfig,
-                ...(normalized?.appConfig || {})
-              }
-            };
-            systemDataRef.current = mergeCurrentSystemData(merged);
-            if (merged.appConfig?.currentScrumMasterId) {
-              setAppConfigState(prev => prev.currentScrumMasterId === merged.appConfig.currentScrumMasterId ? prev : { ...prev, ...merged.appConfig });
+          if (!normalized || Object.keys(normalized).length === 0) {
+            normalized = localBackup;
+          } else if (localBackup) {
+            // Prevent a server restart from wiping out the SM assignment.
+            const serverSmId = normalized.appConfig?.currentScrumMasterId;
+            const defaultSmId = defaultSystemData.appConfig.currentScrumMasterId;
+            const localSmId = localBackup?.appConfig?.currentScrumMasterId;
+            if ((!serverSmId || serverSmId === defaultSmId) && localSmId && localSmId !== defaultSmId) {
+              normalized.appConfig = { ...(normalized.appConfig || {}), currentScrumMasterId: localSmId };
             }
-            if (Array.isArray(merged.auditLogs)) setAuditLogsState(merged.auditLogs);
-            if (Array.isArray(merged.users) && merged.users.length > 0) setUsersState(merged.users);
-            if (Array.isArray(merged.customProjects)) setCustomProjectsState(merged.customProjects);
-            if (Array.isArray(merged.teams) && merged.teams.length > 0) setTeamsStateInternal(merged.teams);
-            if (merged.teamsReminderConfig) setTeamsReminderConfigState(merged.teamsReminderConfig);
-            if (merged.reminderTriggers) setReminderTriggersState(merged.reminderTriggers);
+            // Also recover custom projects if the server lost them.
+            if ((!normalized.customProjects || normalized.customProjects.length === 0) && localBackup.customProjects?.length > 0) {
+              normalized.customProjects = localBackup.customProjects;
+            }
           }
         }
-      }; // End of loadSystemData
 
-    loadSystemData();
-    const interval = setInterval(() => {
-      fetchSystemData();
-    }, 10000);
-    return () => clearInterval(interval);
-  }, [user, defaultSystemData]);
+        // Skip if the user changed something locally while this request was in flight.
+        if (cancelled || lastWriteAtRef.current > startedAt - WRITE_SETTLE_MS && !initial) return;
+        if (normalized) {
+          applySystemData(normalized);
+          saveSystemDataBackup(systemDataRef.current);
+        }
+      } catch (err) {
+        if (!initial || cancelled) return;
+        console.warn("Could not fetch /api/system-data", err);
+        const localBackup = getSystemDataBackup();
+        if (localBackup) applySystemData(localBackup);
+      }
+    };
+
+    loadSystemData({ initial: true });
+    const interval = setInterval(() => loadSystemData({ initial: false }), POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [user, defaultSystemData, applySystemData]);
 
   return {
     appConfigState,
     setAppConfig,
     auditLogsState,
     setAuditLogs,
+    appendAuditLog,
     usersState,
     setUsers,
     customProjects,
@@ -207,6 +203,8 @@ export function useScrumSystemData(options = {}) {
     setTeamsReminderConfig,
     reminderTriggers,
     markReminderTriggered,
+    blockerTracker,
+    setBlockerTracker,
     systemDataRef,
     syncSystemData
   };

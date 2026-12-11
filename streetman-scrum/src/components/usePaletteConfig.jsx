@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import {
-  PlusCircle, Users, KanbanSquare, Activity, GitCommit,
+  PlusCircle, Users, KanbanSquare, OctagonAlert, Activity, GitCommit,
   FileSpreadsheet, History, UserCog, Lock, LogOut, User, Mail,
   Sun, Moon, Monitor, Palette
 } from 'lucide-react';
@@ -26,6 +26,7 @@ export function usePaletteConfig({
       { id: 'nav-input', label: 'Daily Input', icon: <PlusCircle size={15} />, onSelect: () => setActiveTab('input') },
       { id: 'nav-dashboard', label: 'Scrum Board', icon: <Users size={15} />, onSelect: () => setActiveTab('dashboard') },
       { id: 'nav-kanban', label: 'Kanban', icon: <KanbanSquare size={15} />, onSelect: () => setActiveTab('kanban') },
+      { id: 'nav-blockers', label: 'Blockers', icon: <OctagonAlert size={15} />, onSelect: () => setActiveTab('blockers') },
       { id: 'nav-analytics', label: 'My Analytics', icon: <Activity size={15} />, onSelect: () => setActiveTab('analytics') },
       { id: 'nav-timeline', label: 'Timeline', icon: <GitCommit size={15} />, onSelect: () => setActiveTab('timeline') },
       { id: 'nav-reports', label: 'Reports', icon: <FileSpreadsheet size={15} />, onSelect: () => setActiveTab('reports') },

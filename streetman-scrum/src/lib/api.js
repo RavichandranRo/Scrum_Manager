@@ -1,4 +1,4 @@
-import { PROFILE_BACKEND_URL, SYSTEM_DATA_STORAGE_KEY } from './constants';
+import { PROFILE_BACKEND_URL } from './constants';
 
 export const fetchDailyStatus = async (backendUrl = PROFILE_BACKEND_URL) => {
   const res = await fetch(`${backendUrl}/api/daily-status`);
@@ -10,14 +10,34 @@ export const fetchSystemData = async (backendUrl = PROFILE_BACKEND_URL) => {
   return await fetch(`${backendUrl}/api/system-data`);
 };
 
-export const saveSystemData = async (mergedPayload, backendUrl = PROFILE_BACKEND_URL) => {
+// Sends only the keys that changed. A server with /api/health merges them into
+// the stored state; the old server replaced the whole state, so callers must
+// send the full payload to it (see useScrumSystemData).
+export const saveSystemData = async (payload, backendUrl = PROFILE_BACKEND_URL) => {
   return await fetch(`${backendUrl}/api/system-data`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...mergedPayload,
-      [SYSTEM_DATA_STORAGE_KEY]: mergedPayload
-    })
+    body: JSON.stringify(payload)
+  });
+};
+
+// True when the backend merges partial system-data writes and has /api/audit-logs,
+// false for the legacy server, null when the server could not be reached.
+export const checkServerFeatures = async (backendUrl = PROFILE_BACKEND_URL) => {
+  try {
+    const res = await fetch(`${backendUrl}/api/health`);
+    if (res.ok) return true;
+    return res.status === 404 ? false : null;
+  } catch {
+    return null;
+  }
+};
+
+export const appendAuditLogs = async (entries, backendUrl = PROFILE_BACKEND_URL) => {
+  return await fetch(`${backendUrl}/api/audit-logs`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(entries)
   });
 };
 

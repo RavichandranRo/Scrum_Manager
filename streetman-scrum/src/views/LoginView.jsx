@@ -11,6 +11,23 @@ export default function LoginView({
   const [loginSearch, setLoginSearch] = useState('');
   const [loginTeamFilter, setLoginTeamFilter] = useState('ALL');
 
+  // The last profile that signed in on this device, for one-click "Continue as".
+  const lastUser = (() => {
+    try {
+      const id = localStorage.getItem('scrum_last_user_id');
+      return id ? usersState.find(u => String(u.id) === String(id)) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const matches = usersState.filter(u => {
+    if (loginTeamFilter !== 'ALL' && u.team !== loginTeamFilter) return false;
+    if (!loginSearch) return true;
+    const q = loginSearch.toLowerCase();
+    return u.name.toLowerCase().includes(q) || String(u.id).includes(q) || u.team.toLowerCase().includes(q);
+  });
+
   return (
     <div
       className="w-screen h-screen bg-slate-950 flex items-center justify-center p-4 overflow-hidden"
@@ -30,15 +47,33 @@ export default function LoginView({
           <p className="text-slate-500 font-mono text-xs uppercase tracking-widest mt-1">Select profile to continue</p>
         </div>
 
+        {lastUser && (
+          <button
+            type="button"
+            onClick={() => handleLogin(lastUser)}
+            className="w-full mb-4 flex items-center gap-3 p-3 rounded-lg border border-[color:var(--accent)]/50 bg-[color:var(--accent)]/10 hover:bg-[color:var(--accent)]/20 transition-colors text-left"
+          >
+            <Avatar name={lastUser.name} size="sm" />
+            <span className="flex-1 min-w-0">
+              <span className="block text-xs text-slate-400">Continue as</span>
+              <span className="block font-semibold text-slate-100 truncate">{lastUser.name}</span>
+            </span>
+            <span className="text-xs font-semibold" style={{ color: theme.accentLight }}>Sign in →</span>
+          </button>
+        )}
+
         {/* Profile search & team filters */}
         <div className="mb-3 space-y-2">
           <div className="relative">
             <Search size={14} className="absolute left-3 top-2.5 text-slate-500" />
             <input
               type="text"
-              placeholder="Search member name or ID..."
+              placeholder="Search name or ID — press Enter to sign in"
               value={loginSearch}
+              autoFocus
               onChange={(e) => setLoginSearch(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && matches.length > 0) handleLogin(matches[0]); }}
+              aria-label="Search members (press Enter to sign in as the first match)"
               className="w-full bg-slate-800/80 border border-slate-700/80 rounded-lg pl-8 pr-7 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-[color:var(--accent)]"
             />
             {loginSearch && (
@@ -57,7 +92,7 @@ export default function LoginView({
                 onClick={() => setLoginTeamFilter(t)}
                 className={`text-[10px] px-2.5 py-0.5 rounded-full whitespace-nowrap transition-colors font-medium ${
                   loginTeamFilter === t
-                    ? 'bg-teal-600 text-white'
+                    ? 'bg-accent text-on-accent'
                     : 'bg-slate-800 text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -68,14 +103,10 @@ export default function LoginView({
         </div>
 
         <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
-          {usersState
-            .filter(u => {
-              if (loginTeamFilter !== 'ALL' && u.team !== loginTeamFilter) return false;
-              if (!loginSearch) return true;
-              const q = loginSearch.toLowerCase();
-              return u.name.toLowerCase().includes(q) || String(u.id).includes(q) || u.team.toLowerCase().includes(q);
-            })
-            .map(u => (
+          {matches.length === 0 && (
+            <p className="text-center text-sm text-slate-500 py-6">No member matches “{loginSearch}”.</p>
+          )}
+          {matches.map(u => (
             <button
               key={u.id}
               onClick={() => handleLogin(u)}

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   KanbanSquare,
   ChevronLeft,
@@ -18,9 +18,20 @@ import TaskTextWithJira from '../components/TaskTextWithJira';
 
 export default function KanbanView({ data, users, theme, setStatusData, currentUserProfile, showNotification, recordAudit }) {
   const [filterDate, setFilterDate] = useState(getTodayString());
-  const [teamFilter, setTeamFilter] = useState('ALL');
-  const [memberFilter, setMemberFilter] = useState('ALL');
-  const [projectFilter, setProjectFilter] = useState('ALL');
+  // Filters are remembered per device.
+  const readFilter = (key) => {
+    try { return localStorage.getItem(key) || 'ALL'; } catch { return 'ALL'; }
+  };
+  const [teamFilter, setTeamFilter] = useState(() => readFilter('scrum_kanban_team'));
+  const [memberFilter, setMemberFilter] = useState(() => readFilter('scrum_kanban_member'));
+  const [projectFilter, setProjectFilter] = useState(() => readFilter('scrum_kanban_project'));
+  useEffect(() => {
+    try {
+      localStorage.setItem('scrum_kanban_team', teamFilter);
+      localStorage.setItem('scrum_kanban_member', memberFilter);
+      localStorage.setItem('scrum_kanban_project', projectFilter);
+    } catch { /* storage unavailable */ }
+  }, [teamFilter, memberFilter, projectFilter]);
   const [searchQuery, setSearchQuery] = useState('');
   const [draggingTask, setDraggingTask] = useState(null);
 

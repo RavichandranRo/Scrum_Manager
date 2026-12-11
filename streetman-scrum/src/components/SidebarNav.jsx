@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  PlusCircle, Users, KanbanSquare, Activity, GitCommit, FileSpreadsheet,
+  PlusCircle, Users, KanbanSquare, OctagonAlert, Activity, GitCommit, FileSpreadsheet,
   History, UserCog, ChevronDown, LayoutDashboard, Search, Lock, LogOut, X
 } from 'lucide-react';
 import Avatar from './Avatar';
@@ -10,6 +10,7 @@ export const SIDEBAR_NAV_ITEMS = [
   { id: 'input', label: 'Daily Input', icon: <PlusCircle size={20} /> },
   { id: 'dashboard', label: 'Scrum Board', icon: <Users size={20} /> },
   { id: 'kanban', label: 'Kanban', icon: <KanbanSquare size={20} /> },
+  { id: 'blockers', label: 'Blockers', icon: <OctagonAlert size={20} /> },
   { id: 'analytics', label: 'My Analytics', icon: <Activity size={20} /> },
   { id: 'timeline', label: 'Timeline', icon: <GitCommit size={20} /> },
   { id: 'reports', label: 'Reports', icon: <FileSpreadsheet size={20} /> },

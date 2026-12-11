@@ -30,6 +30,12 @@ export const activeProfileKey =
         ? "new_hires"
         : "default";
 
+// Link people are sent to in reminders: the address the app is open on, plus the
+// /Interns2026 path for the new-hire profile.
+export const APP_URL = typeof window !== 'undefined'
+    ? `${window.location.origin}${activeProfileKey === 'new_hires' ? '/Interns2026' : ''}/`
+    : 'https://192.168.26.210:3000/';
+
 export const SYSTEM_DATA_STORAGE_KEY =
     activeProfileKey === "new_hires"
         ? "scrum_newhire_system_data_backup"
@@ -82,7 +88,12 @@ export const PROFILES = {
 };
 
 export const activeProfile = PROFILES[activeProfileKey] || PROFILES.default;
-export const PROFILE_BACKEND_URL = activeProfile.url;
+// VITE_API_URL (or VITE_API_URL_NEW_HIRES for the /Interns2026 profile) overrides
+// the hardcoded LAN address, e.g. for local development against localhost:3001.
+const envApiUrl = activeProfileKey === 'new_hires'
+  ? import.meta.env?.VITE_API_URL_NEW_HIRES
+  : import.meta.env?.VITE_API_URL;
+export const PROFILE_BACKEND_URL = (envApiUrl || activeProfile.url).replace(/\/$/, '');
 export const USERS_DATA = activeProfile.users;
 
 // Set this to your Jira instance to make ticket chips clickable, e.g. 'https://yourcompany.atlassian.net/browse/'

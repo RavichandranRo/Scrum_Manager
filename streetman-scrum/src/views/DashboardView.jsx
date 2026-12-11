@@ -16,17 +16,19 @@ import {
   RefreshCw,
   Copy,
   Send,
-  ExternalLink
+  ExternalLink,
+  Timer
 } from 'lucide-react';
 import { Modal } from '../components/ui';
 import { getTheme } from '../theme/themes';
-import { inputBase } from '../lib/constants';
+import { inputBase, APP_URL } from '../lib/constants';
 import {
   getTodayString,
   formatDate,
   generateId,
   durationToHours,
-  buildOutlookEmailHtml
+  buildOutlookEmailHtml,
+  copyText,
 } from '../lib/utils';
 import { saveDailyStatus, postToTeamsWebhook } from '../lib/api';
 import { AnimatedCounter } from '../components/AnimatedCounter';
@@ -34,6 +36,12 @@ import { Sparkline } from '../components/Sparkline';
 import { CircularProgress } from '../components/CircularProgress';
 import { GlassStatCard } from '../components/GlassStatCard';
 import TaskTextWithJira from '../components/TaskTextWithJira';
+import StandupMode from '../components/StandupMode';
+
+// Read a remembered filter value, falling back when storage is unavailable.
+const readStored = (key, fallback) => {
+  try { return localStorage.getItem(key) || fallback; } catch { return fallback; }
+};
 
 export default function DashboardView({
   data,
@@ -54,9 +62,17 @@ export default function DashboardView({
   const isManagerView = canManage;
   const [selectedDate, setSelectedDate] = useState(getTodayString());
   const [dashboardSearch, setDashboardSearch] = useState('');
-  const [dashboardTeamFilter, setDashboardTeamFilter] = useState('ALL');
-  const [dashboardStatusFilter, setDashboardStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'SUBMITTED' | 'LEAVE'
+  // Team and status filters are remembered per device.
+  const [dashboardTeamFilter, setDashboardTeamFilter] = useState(() => readStored('scrum_dash_team', 'ALL'));
+  const [dashboardStatusFilter, setDashboardStatusFilter] = useState(() => readStored('scrum_dash_status', 'ALL')); // 'ALL' | 'PENDING' | 'SUBMITTED' | 'LEAVE'
+  useEffect(() => {
+    try {
+      localStorage.setItem('scrum_dash_team', dashboardTeamFilter);
+      localStorage.setItem('scrum_dash_status', dashboardStatusFilter);
+    } catch { /* storage unavailable */ }
+  }, [dashboardTeamFilter, dashboardStatusFilter]);
   const [generatedContent, setGeneratedContent] = useState(null);
+  const [standupOpen, setStandupOpen] = useState(false);
 
   const shiftDashboardDate = (deltaDays) => {
     const d = new Date(selectedDate);
@@ -100,28 +116,62 @@ export default function DashboardView({
     });
   }, [dailyData]);
 
-  const toggleApproval = async (docId, currentStatus) => {
-    const confirmed = await showConfirm(`Are you sure you want to ${currentStatus ? 'Unapprove' : 'Approve'} this status?`, currentStatus ? 'Unapprove Status' : 'Approve Status');
-    if (!confirmed) return;
+  // Statuses that can still be approved for the selected date.
+  const pendingApprovalCount = useMemo(
+    () => dailyData.filter(d => d.status !== 'LEAVE' && !d.approved && users.some(u => u.id === d.userId)).length,
+    [dailyData, users]
+  );
 
-    const recordToUpdate = data.find(r => r.id === docId);
-    if (!recordToUpdate) return;
-    const updatedRecord = { ...recordToUpdate, approved: !currentStatus, updatedAt: new Date().toISOString() };
+  // Saves one record's approval flag and records it in the audit log.
+  const setApproval = async (record, approved) => {
+    const updatedRecord = { ...record, approved, updatedAt: new Date().toISOString() };
+    const res = await saveDailyStatus(updatedRecord);
+    if (!res.ok) throw new Error('Server error');
+    setStatusData(prev => prev.map(r => r.id === record.id ? updatedRecord : r));
+    recordAudit({
+      userName: loggedInUser.name,
+      action: approved ? 'Approved Status' : 'Unapproved Status',
+      targetDate: updatedRecord.date,
+      details: `${updatedRecord.userName} status ${approved ? 'approved' : 'unapproved'} by ${loggedInUser.name}`
+    });
+    return updatedRecord;
+  };
 
+  // Row that just changed, briefly highlighted.
+  const [flashRowId, setFlashRowId] = useState(null);
+
+  // One click approves/unapproves; the toast offers Undo instead of a confirm dialog.
+  const toggleApproval = async (docId, currentStatus, { silent = false } = {}) => {
+    const record = data.find(r => r.id === docId);
+    if (!record) return;
     try {
-      const res = await saveDailyStatus(updatedRecord);
-      if (!res.ok) throw new Error("Server error");
-
-      setStatusData(prev => prev.map(record => record.id === docId ? updatedRecord : record));
-      recordAudit({
-        userName: loggedInUser.name,
-        action: updatedRecord.approved ? 'Approved Status' : 'Unapproved Status',
-        targetDate: updatedRecord.date,
-        details: `${updatedRecord.userName} status ${updatedRecord.approved ? 'approved' : 'unapproved'} by ${loggedInUser.name}`
-      });
-    } catch (err) {
-      showNotification('error', "Failed to update approval status.");
+      await setApproval(record, !currentStatus);
+      setFlashRowId(docId);
+      if (!silent) {
+        showNotification('success', `${record.userName} ${currentStatus ? 'unapproved' : 'approved'}.`, {
+          action: { label: 'Undo', onClick: () => toggleApproval(docId, !currentStatus, { silent: true }) },
+        });
+      }
+    } catch {
+      showNotification('error', 'Failed to update approval status.');
     }
+  };
+
+  const approveAll = async () => {
+    const toApprove = dailyData.filter(d => d.status !== 'LEAVE' && !d.approved && users.some(u => u.id === d.userId));
+    if (toApprove.length === 0) return;
+    const results = await Promise.allSettled(toApprove.map(r => setApproval(r, true)));
+    const approved = toApprove.filter((_, i) => results[i].status === 'fulfilled');
+    const failed = toApprove.length - approved.length;
+    if (approved.length === 0) {
+      showNotification('error', 'Could not approve statuses. Check the server connection.');
+      return;
+    }
+    showNotification(
+      failed ? 'warning' : 'success',
+      `Approved ${approved.length} status${approved.length === 1 ? '' : 'es'}${failed ? ` (${failed} failed)` : ''}.`,
+      { action: { label: 'Undo', onClick: () => Promise.allSettled(approved.map(r => setApproval({ ...r, approved: true }, false))) } }
+    );
   };
 
   const markAsLeave = async (user) => {
@@ -159,29 +209,12 @@ export default function DashboardView({
     }
   };
 
-  const copyToClipboard = (text) => {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => showNotification('success', 'Copied!')).catch(() => fallbackCopyText(text));
+  const copyToClipboard = async (text, successMessage = 'Copied!') => {
+    if (await copyText(text)) {
+      showNotification('success', successMessage);
     } else {
-      fallbackCopyText(text);
+      showNotification('error', 'Could not copy to the clipboard. Please copy the text manually.');
     }
-  };
-
-  const fallbackCopyText = (text) => {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.left = '-9999px';
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    try {
-      document.execCommand('copy');
-      showNotification('success', 'Copied!');
-    } catch {
-      showNotification('error', 'Failed to copy');
-    }
-    document.body.removeChild(textarea);
   };
 
   const copyHtmlToClipboard = async (elementId) => {
@@ -219,7 +252,7 @@ export default function DashboardView({
 
     const textContent = node.innerText;
 
-    if (navigator.clipboard && window.ClipboardItem) {
+    if (window.isSecureContext && navigator.clipboard?.write && window.ClipboardItem) {
       const data = [
         new ClipboardItem({
           'text/html': new Blob([htmlContent], { type: 'text/html' }),
@@ -731,7 +764,15 @@ if __name__ == '__main__':
             Action Center for Scrum Master <strong>{assignedSM?.name || 'Assigned User'}</strong>.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setStandupOpen(true)}
+            className="mr-1 text-sm font-semibold px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent inline-flex items-center gap-1.5 shadow-sm active:scale-95 transition-all"
+            title="Run the daily standup one person at a time, with a timer"
+          >
+            <Timer size={15} /> Start Standup
+          </button>
           <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">View Date:</span>
           <div className="flex items-center gap-1">
             <button
@@ -939,14 +980,22 @@ if __name__ == '__main__':
                   <button
                     onClick={() => {
                       const names = missingUsers.map(u => `@${u.name}`).join(' ');
-                      const msg = `Hi team (${names}), please remember to submit your ScrumMan status for ${formatDate(selectedDate)}: http://192.168.26.210:3000/`;
-                      navigator.clipboard.writeText(msg);
-                      showNotification('success', `Copied reminder for all ${missingUsers.length} pending members!`);
+                      const msg = `Hi team (${names}), please remember to submit your ScrumMan status for ${formatDate(selectedDate)}: ${APP_URL}`;
+                      copyToClipboard(msg, `Copied reminder for all ${missingUsers.length} pending members!`);
                     }}
                     className="text-xs bg-amber-500 hover:bg-amber-600 text-white font-semibold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition-all active:scale-95"
                     title="Copy reminder message for all pending members"
                   >
                     <Bell size={13} /> Nudge All ({missingUsers.length})
+                  </button>
+                )}
+                {isManagerView && pendingApprovalCount > 0 && (
+                  <button
+                    onClick={approveAll}
+                    className="text-xs bg-accent hover:bg-accent-hover text-on-accent font-semibold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition-all active:scale-95"
+                    title="Approve every submitted status for this date"
+                  >
+                    <ShieldCheck size={13} /> Approve all ({pendingApprovalCount})
                   </button>
                 )}
                 <button
@@ -1010,7 +1059,11 @@ if __name__ == '__main__':
                   const isLeave = row?.status === 'LEAVE';
 
                   return (
-                    <tr key={u.id} className={row?.approved ? 'bg-green-50/30 dark:bg-green-900/10' : (isLeave ? 'bg-amber-50/50 dark:bg-amber-900/10' : (!row ? 'bg-slate-50/50 dark:bg-slate-800/50' : ''))}>
+                    <tr
+                      key={u.id}
+                      onAnimationEnd={() => setFlashRowId(null)}
+                      className={`${row?.approved ? 'bg-green-50/30 dark:bg-green-900/10' : (isLeave ? 'bg-amber-50/50 dark:bg-amber-900/10' : (!row ? 'bg-slate-50/50 dark:bg-slate-800/50' : ''))} ${row && flashRowId === row.id ? 'animate-flash' : ''}`}
+                    >
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className={`text-sm font-bold ${row ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-slate-500'}`}>{u.name}</div>
                         {isLeave && <span className="text-[10px] bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded font-bold mt-1 inline-block">ON LEAVE</span>}
@@ -1088,7 +1141,10 @@ if __name__ == '__main__':
                         {isManagerView && row && !isLeave && (
                           <button
                             onClick={() => toggleApproval(row.id, row.approved)}
-                            className={`p-2 rounded-full transition-colors ${row.approved ? 'bg-green-100 dark:bg-green-900/50 text-green-600 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900' : 'bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'}`}
+                            title={row.approved ? 'Approved — click to unapprove' : 'Approve this status'}
+                            aria-label={row.approved ? `Unapprove ${u.name}` : `Approve ${u.name}`}
+                            aria-pressed={!!row.approved}
+                            className={`p-2 rounded-full transition-colors active:scale-90 ${row.approved ? 'bg-green-100 dark:bg-green-900/50 text-green-600 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900' : 'bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'}`}
                           >
                             <ShieldCheck size={20} />
                           </button>
@@ -1097,8 +1153,10 @@ if __name__ == '__main__':
                           <div className="flex items-center justify-center gap-1.5 flex-wrap">
                             <button
                               onClick={() => {
-                                navigator.clipboard.writeText(`Hi @${u.name}, please remember to update your ScrumMan status for ${formatDate(selectedDate)}: http://192.168.26.210:3000/`);
-                                showNotification('success', `Copied reminder for ${u.name} to clipboard!`);
+                                copyToClipboard(
+                                  `Hi @${u.name}, please remember to update your ScrumMan status for ${formatDate(selectedDate)}: ${APP_URL}`,
+                                  `Copied reminder for ${u.name} to clipboard!`
+                                );
                               }}
                               className="text-xs bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 px-2 py-1 rounded hover:bg-purple-100 transition-colors flex items-center gap-1 font-semibold"
                               title="Copy reminder message to clipboard"
@@ -1275,6 +1333,13 @@ if __name__ == '__main__':
           </div>
         )}
       </Modal>
+      <StandupMode
+        open={standupOpen}
+        onClose={() => setStandupOpen(false)}
+        date={selectedDate}
+        users={users}
+        records={dailyData}
+      />
     </div>
   );
 }

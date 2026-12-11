@@ -1,51 +1,23 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 // SQLite migration note:
 // Firebase imports intentionally commented per request (do not remove).
 import { Lock, WifiOff } from 'lucide-react';
 
-import {
-  fetchDailyStatus,
-  fetchSystemData,
-  saveSystemData,
-  saveDailyStatus,
-  postToTeamsWebhook,
-} from './lib/api';
-import {
-  normalizeSystemData,
-  getSystemDataBackup,
-  saveSystemDataBackup,
-  mergeSystemData,
-} from './lib/storage';
-import { TaskTextWithJira } from './components/TaskTextWithJira';
-import { AutoResizeTextarea } from './components/AutoResizeTextarea';
-import { TimeInput } from './components/TimeInput';
-import { ToastCard } from './components/ToastCard';
+import { fetchDailyStatus } from './lib/api';
 import { ToastStack } from './components/ToastStack';
 import { AppModal } from './components/AppModal';
 import { CommandPalette } from './components/CommandPalette';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
-import { QuickActionsBar } from './components/QuickActionsBar';
-import { SidebarNav, SIDEBAR_NAV_ITEMS } from './components/SidebarNav';
+import { SidebarNav } from './components/SidebarNav';
 import { MobileHeader } from './components/MobileHeader';
 import { usePaletteConfig } from './components/usePaletteConfig';
 import { useScrumSystemData } from './lib/useScrumSystemData';
 import { ErrorScreen } from './components/ErrorScreen';
 import { LoadingScreen } from './components/LoadingScreen';
-import { Avatar } from './components/Avatar';
-import { AnimatedCounter } from './components/AnimatedCounter';
-import { CircularProgress } from './components/CircularProgress';
-import { Sparkline } from './components/Sparkline';
-import { GlassStatCard } from './components/GlassStatCard';
-import AuditLogsView from './views/AuditLogsView';
-import TimelineView from './views/TimelineView';
-import AnalyticsView from './views/AnalyticsView';
-import AdminView from './views/AdminView';
-import KanbanView from './views/KanbanView';
-import ReportsView from './views/ReportsView';
-import InputView from './views/InputView';
-import DashboardView from './views/DashboardView';
+import { Skeleton } from './components/ui/Skeleton';
 import LoginView from './views/LoginView';
-import { THEME_PRESETS, getTheme, applyTheme, applyMode, getStoredMode } from './theme/themes';
+import InputView from './views/InputView';
+import { getTheme, applyTheme, applyMode, getStoredMode } from './theme/themes';
 import {
   activeProfileKey,
   PROFILE_BACKEND_URL,
@@ -55,6 +27,25 @@ import {
   getTodayString,
   fireConfetti,
 } from './lib/utils';
+
+// Heavier views (charts, Excel export) load on first visit so the login screen
+// and daily input form, which everyone opens, ship a smaller first bundle.
+const DashboardView = lazy(() => import('./views/DashboardView'));
+const KanbanView = lazy(() => import('./views/KanbanView'));
+const AnalyticsView = lazy(() => import('./views/AnalyticsView'));
+const TimelineView = lazy(() => import('./views/TimelineView'));
+const ReportsView = lazy(() => import('./views/ReportsView'));
+const AuditLogsView = lazy(() => import('./views/AuditLogsView'));
+const AdminView = lazy(() => import('./views/AdminView'));
+const BlockersView = lazy(() => import('./views/BlockersView'));
+
+const ViewFallback = () => (
+  <div className="space-y-4" aria-busy="true" aria-label="Loading view">
+    <Skeleton className="h-8 w-48" />
+    <Skeleton className="h-32 w-full" />
+    <Skeleton className="h-64 w-full" />
+  </div>
+);
 
 
 // --- MAIN APP COMPONENT ---
@@ -95,6 +86,21 @@ export default function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
+  // Elements with role="button" that are not <button>s get Enter/Space
+  // activation, like real buttons, for keyboard users.
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const el = e.target;
+      if (!(el instanceof HTMLElement) || el.getAttribute('role') !== 'button' || el.tagName === 'BUTTON') return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        el.click();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       const tag = document.activeElement?.tagName?.toLowerCase();
@@ -114,7 +120,7 @@ export default function App() {
     appConfigState,
     setAppConfig,
     auditLogsState,
-    setAuditLogs,
+    appendAuditLog,
     usersState,
     setUsers,
     customProjects,
@@ -125,6 +131,8 @@ export default function App() {
     setTeamsReminderConfig,
     reminderTriggers,
     markReminderTriggered,
+    blockerTracker,
+    setBlockerTracker,
   } = useScrumSystemData({ user });
 
   const [statusData, setStatusData] = useState([]);
@@ -133,12 +141,15 @@ export default function App() {
   const [dbError, setDbError] = useState(null);
   const [toasts, setToasts] = useState([]);
 
-  const showNotification = (type, message) => {
+  // options.action = { label, onClick } adds a button (e.g. Undo); such toasts
+  // stay longer. At most 4 toasts are shown at once.
+  const showNotification = (type, message, options = {}) => {
+    const { action, duration } = options;
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setToasts(prev => [...prev, { id, type, message }]);
+    setToasts(prev => [...prev.slice(-3), { id, type, message, action }]);
     const timer = setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== id));
-    }, 3500);
+    }, duration ?? (action ? 6000 : 3500));
     return timer;
   };
 
@@ -187,7 +198,7 @@ export default function App() {
       targetDate: targetDate || getTodayString(),
       details: details || ''
     };
-    setAuditLogs((prev) => [entry, ...prev]);
+    appendAuditLog(entry);
   };
 
   // --- AUTH LOADING ---
@@ -196,6 +207,8 @@ export default function App() {
   }, []);
 
   // --- DATA LOADING FROM SERVER ---
+  // Bumped by "Retry now" in the offline banner to refetch immediately.
+  const [retryTick, setRetryTick] = useState(0);
   useEffect(() => {
     if (!user) return;
 
@@ -215,7 +228,7 @@ export default function App() {
       fetchStatuses();
     }, 10000);
     return () => clearInterval(interval);
-  }, [user]);
+  }, [user, retryTick]);
 
   // Session persistence auto-restore
   useEffect(() => {
@@ -241,7 +254,9 @@ export default function App() {
     setCurrentUserProfile(profile);
     try {
       localStorage.setItem('scrum_active_user_id', profile.id);
-    } catch (e) {}
+      // Remembered after logout too, for "Continue as …" on the login screen.
+      localStorage.setItem('scrum_last_user_id', profile.id);
+    } catch { /* storage unavailable */ }
     setActiveTab('input');
     recordAudit({
       userName: profile.name,
@@ -408,13 +423,26 @@ export default function App() {
 
       <div className={`${sidebarPinned ? 'md:pl-60' : 'md:pl-16'} pl-0 transition-all duration-300`}>
         {dbError && (
-          <div className="w-full bg-red-500 text-white text-center py-2 text-sm flex items-center justify-center gap-2 font-bold shadow-md relative z-header">
-            <WifiOff size={16} /> {dbError}
+          <div
+            role="alert"
+            title={dbError}
+            className="w-full bg-status-danger-bg text-status-danger border-b border-status-danger/30 px-4 py-2 text-sm flex flex-wrap items-center justify-center gap-x-3 gap-y-1 relative z-header"
+          >
+            <span className="flex items-center gap-2 font-semibold"><WifiOff size={16} /> Can't reach the server.</span>
+            <span className="text-text-secondary">Retrying every 10 seconds — your unsaved form is kept as a draft on this device.</span>
+            <button
+              type="button"
+              onClick={() => setRetryTick(t => t + 1)}
+              className="font-semibold underline underline-offset-2 hover:no-underline"
+            >
+              Retry now
+            </button>
           </div>
         )}
 
         <main className="w-full flex flex-col items-center py-8 px-4 sm:px-6 lg:px-8">
           <div className="w-full max-w-7xl">
+            <Suspense fallback={<ViewFallback />}>
             {activeTab === 'input' && (
               <InputView
               currentUserProfile={currentUserProfile}
@@ -465,6 +493,18 @@ export default function App() {
               recordAudit={recordAudit}
             />
           )}
+          {activeTab === 'blockers' && (
+            <BlockersView
+              data={statusData}
+              users={usersState}
+              currentUserProfile={currentUserProfile}
+              canManage={isScrumMaster || isAdmin}
+              blockerTracker={blockerTracker}
+              setBlockerTracker={setBlockerTracker}
+              recordAudit={recordAudit}
+              showNotification={showNotification}
+            />
+          )}
           {activeTab === 'analytics' && <AnalyticsView data={statusData} currentUserProfile={currentUserProfile} />}
           {activeTab === 'timeline' && <TimelineView data={statusData} />}
           {activeTab === 'reports' && <ReportsView data={statusData} showNotification={showNotification} users={usersState} />}
@@ -487,7 +527,9 @@ export default function App() {
             />
           )}
 
-          {!isScrumMaster && !isAdmin && !['input', 'dashboard', 'reports', 'kanban', 'analytics', 'timeline'].includes(activeTab) && (
+          </Suspense>
+
+          {!isScrumMaster && !isAdmin && !['input', 'dashboard', 'reports', 'kanban', 'blockers', 'analytics', 'timeline'].includes(activeTab) && (
             <div className="flex flex-col items-center justify-center h-64 text-slate-400">
               <Lock size={48} className="mb-4 text-slate-300 dark:text-slate-600" />
               <p>Restricted Access. Only Scrum Master/Admin can view this.</p>

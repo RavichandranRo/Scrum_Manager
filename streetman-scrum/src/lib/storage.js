@@ -9,7 +9,7 @@ export const normalizeSystemData = (raw) => {
   return raw;
 };
 
-export const getSystemDataBackup = (key = 'scrum_system_data_backup') => {
+export const getSystemDataBackup = (key = SYSTEM_DATA_STORAGE_KEY) => {
   try {
     const backup = localStorage.getItem(key);
     return backup ? JSON.parse(backup) : null;
@@ -19,7 +19,7 @@ export const getSystemDataBackup = (key = 'scrum_system_data_backup') => {
   }
 };
 
-export const saveSystemDataBackup = (mergedPayload, key = 'scrum_system_data_backup') => {
+export const saveSystemDataBackup = (mergedPayload, key = SYSTEM_DATA_STORAGE_KEY) => {
   try {
     localStorage.setItem(key, JSON.stringify(mergedPayload));
   } catch (e) {

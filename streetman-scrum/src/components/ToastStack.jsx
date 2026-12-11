@@ -6,7 +6,7 @@ import ToastCard from './ToastCard';
  * ToastStack container rendering floating notifications into document.body.
  *
  * @param {Object} props
- * @param {Array<{ id: string, type: string, message: string }>} props.toasts
+ * @param {Array<{ id: string, type: string, message: string, action?: { label: string, onClick: Function } }>} props.toasts
  * @param {Function} props.onDismiss
  */
 export const ToastStack = ({ toasts, onDismiss }) => {
@@ -22,6 +22,7 @@ export const ToastStack = ({ toasts, onDismiss }) => {
           key={t.id}
           type={t.type}
           message={t.message}
+          action={t.action}
           onDismiss={() => onDismiss?.(t.id)}
         />
       ))}

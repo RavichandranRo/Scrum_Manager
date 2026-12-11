@@ -98,6 +98,50 @@ export const getWeekStartDate = (dateStr) => {
   return date.toISOString().split('T')[0];
 };
 
+// Copies plain text. navigator.clipboard only exists on secure pages (HTTPS or
+// localhost). On a plain-http address, or a page with an untrusted certificate,
+// it can be undefined or refuse, so fall back to a hidden textarea + execCommand('copy').
+// Resolves true if the text was copied.
+export const copyText = async (text) => {
+  if (window.isSecureContext && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Permission denied or document not focused: try the fallback.
+    }
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '0';
+  textarea.style.left = '-9999px';
+  document.body.appendChild(textarea);
+  const previousFocus = document.activeElement;
+  textarea.select();
+  textarea.setSelectionRange(0, text.length);
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch {
+    copied = false;
+  }
+  document.body.removeChild(textarea);
+  previousFocus?.focus?.();
+  return copied;
+};
+
+// Escapes user-entered text before it goes into HTML. The email preview is
+// rendered with dangerouslySetInnerHTML, so an unescaped task like
+// "<img src=x onerror=...>" would run script in the Scrum Master's browser.
+export const escapeHtml = (value) => String(value ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+
 export const buildOutlookEmailHtml = (selectedDate, currentSM, dailyData) => {
   const generatedOn = new Date().toLocaleString('en-IN', {
     timeZone: 'Asia/Kolkata', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
@@ -114,7 +158,7 @@ export const buildOutlookEmailHtml = (selectedDate, currentSM, dailyData) => {
           <table cellpadding="0" cellspacing="0" border="0" align="center" style="margin:14px auto 0 auto;">
             <tr>
               <td bgcolor="#0b4a45" class="email-header" style="background:#0b4a45; background-color:#0b4a45; border:1px solid #1a746b; border-radius:20px; padding:6px 16px;">
-                <span style="color:#cbd5e1 !important; font-size:13px; font-family:Segoe UI,Arial,sans-serif;"><font color="#cbd5e1">${formatDate(selectedDate)}&nbsp;&nbsp;•&nbsp;&nbsp;SM: ${currentSM?.name || 'N/A'}</font></span>
+                <span style="color:#cbd5e1 !important; font-size:13px; font-family:Segoe UI,Arial,sans-serif;"><font color="#cbd5e1">${formatDate(selectedDate)}&nbsp;&nbsp;•&nbsp;&nbsp;SM: ${escapeHtml(currentSM?.name || 'N/A')}</font></span>
               </td>
             </tr>
           </table>
@@ -147,7 +191,7 @@ export const buildOutlookEmailHtml = (selectedDate, currentSM, dailyData) => {
 
     if (row.status === 'LEAVE') {
       htmlTable += `<tr>
-        <td bgcolor="${bg}" style="background-color: ${bg}; padding: 12px; border: ${borderColor}; font-weight: 600; color: #115e59;">${row.userName}</td>
+        <td bgcolor="${bg}" style="background-color: ${bg}; padding: 12px; border: ${borderColor}; font-weight: 600; color: #115e59;">${escapeHtml(row.userName)}</td>
         <td bgcolor="${bg}" style="background-color: ${bg}; padding: 12px; border: ${borderColor}; text-align: center;" colspan="2">
           <span style="display:inline-block; background-color:#fef3c7; color:#92400e !important; font-weight:600; font-size:12px; padding:5px 14px; border-radius:12px; border:1px solid #fde68a;">🏖️ ON LEAVE</span>
         </td>
@@ -157,21 +201,21 @@ export const buildOutlookEmailHtml = (selectedDate, currentSM, dailyData) => {
       (!row.todayPlan || row.todayPlan.length === 0)
     ) {
       htmlTable += `<tr>
-        <td bgcolor="${bg}" style="background-color: ${bg}; padding: 12px; border: ${borderColor}; font-weight: 600; color: #115e59;">${row.userName}</td>
+        <td bgcolor="${bg}" style="background-color: ${bg}; padding: 12px; border: ${borderColor}; font-weight: 600; color: #115e59;">${escapeHtml(row.userName)}</td>
         <td bgcolor="${bg}" style="background-color: ${bg}; padding: 12px; border: ${borderColor}; text-align: center;" colspan="2">
           <span style="display:inline-block; background-color:#fee2e2; color:#991b1b !important; font-weight:600; font-size:12px; padding:5px 14px; border-radius:12px; border:1px solid #fecaca;">⚠️ NOT FILLED</span>
         </td>
       </tr>`;
     } else {
       const yesterday = row.yesterdayWork.length > 0
-        ? row.yesterdayWork.map(t => `<li style="margin: 4px 0; color: #333333; font-size: 13px;">${t.task}</li>`).join('')
+        ? row.yesterdayWork.map(t => `<li style="margin: 4px 0; color: #333333; font-size: 13px;">${escapeHtml(t.task)}</li>`).join('')
         : '<li style="margin: 4px 0; color: #999999; font-size: 13px; font-style: italic;">No tasks tracked</li>';
       const today = row.todayPlan.length > 0
-        ? row.todayPlan.map(t => `<li style="margin: 4px 0; color: #333333; font-size: 13px;">${t.task}</li>`).join('')
+        ? row.todayPlan.map(t => `<li style="margin: 4px 0; color: #333333; font-size: 13px;">${escapeHtml(t.task)}</li>`).join('')
         : '<li style="margin: 4px 0; color: #999999; font-size: 13px; font-style: italic;">No tasks planned</li>';
 
       htmlTable += `<tr>
-        <td bgcolor="${bg}" style="background-color: ${bg}; padding: 12px; border: ${borderColor}; border-left: 3px solid #0d9488; font-weight: 600; color: #115e59; vertical-align: top;">${row.userName}</td>
+        <td bgcolor="${bg}" style="background-color: ${bg}; padding: 12px; border: ${borderColor}; border-left: 3px solid #0d9488; font-weight: 600; color: #115e59; vertical-align: top;">${escapeHtml(row.userName)}</td>
         <td bgcolor="${bg}" style="background-color: ${bg}; padding: 12px; border: ${borderColor}; vertical-align: top;"><ul style="margin: 0; padding-left: 16px;">${yesterday}</ul></td>
         <td bgcolor="${bg}" style="background-color: ${bg}; padding: 12px; border: ${borderColor}; vertical-align: top;"><ul style="margin: 0; padding-left: 16px;">${today}</ul></td>
       </tr>`;
@@ -182,7 +226,7 @@ export const buildOutlookEmailHtml = (selectedDate, currentSM, dailyData) => {
               </table>
 
               <p style="margin: 20px 0 8px 0; color: #334155; font-size: 15px;">Thanks,</p>
-              <p style="margin: 0; color: #334155; font-size: 15px; font-weight: 600;">${currentSM?.name || 'StreetMan Scrum Automation'}</p>
+              <p style="margin: 0; color: #334155; font-size: 15px; font-weight: 600;">${escapeHtml(currentSM?.name || 'StreetMan Scrum Automation')}</p>
             </td>
           </tr>
 
